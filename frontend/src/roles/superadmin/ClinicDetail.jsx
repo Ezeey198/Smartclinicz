@@ -11,7 +11,7 @@ export default function ClinicDetail({ sel, setSel, act, onClose, onResend }) {
             <dt>Type</dt><dd>{sel.clinic_class === "P" ? "Pharmacy" : "Clinic"}</dd>
             <dt>Registration</dt><dd>{sel.registration_number || "—"}</dd><dt>Licence</dt><dd>{sel.license_number || "—"}</dd>
             <dt>Contact</dt><dd>{sel.email}<br />{sel.phone}</dd>
-            <dt>Address</dt><dd>{[sel.address, sel.city, sel.district, sel.country].filter(Boolean).join(", ")}</dd>
+            <dt>Location</dt><dd>{[sel.address, sel.city, sel.district, sel.country].filter(Boolean).join(", ") || (sel.latitude == null ? "Not set yet: the admin sets it with Use my location at first sign-in" : "Position saved, address not looked up yet")}{sel.latitude != null && <> · <a href={`https://www.google.com/maps/search/?api=1&query=${sel.latitude},${sel.longitude}`} target="_blank" rel="noreferrer">Map</a></>}</dd>
             <dt>Admin</dt><dd>{sel.admin?.full_name}<br />{sel.admin?.email}</dd>
             <dt>Staff accounts</dt><dd>{sel.user_count}</dd>
             <dt>Approved</dt><dd>{sel.approved_at ? fmtDateTime(sel.approved_at) : "Not yet"}</dd>

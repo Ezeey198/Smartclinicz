@@ -2,8 +2,7 @@ import { useState } from "react";
 import api, { errMsg } from "../../api";
 import { Band, Input, Modal, Notice } from "../../components/ui";
 
-const blank = { kind: "clinic", name: "", registration_number: "", license_number: "", email: "", phone: "", website: "", address: "", city: "",
-  district: "", country: "", description: "", admin_name: "", admin_email: "", admin_phone: "" };
+const blank = { kind: "clinic", name: "", registration_number: "", license_number: "", email: "", phone: "", website: "", description: "", admin_name: "", admin_email: "", admin_phone: "" };
 const KINDS = [
   ["clinic", "Clinic", "Starts with the default roles: admin, doctor, nurse, lab technician and pharmacist, following the doctor-to-lab-to-pharmacy patient journey. Custom roles will come later."],
   ["pharmacy", "Pharmacy", "A pharmacy admin and pharmacy sellers: stock, suppliers, purchases, point of sale and reports."],
@@ -38,13 +37,10 @@ export default function RegisterClinic({ onClose, onDone }) {
           <Input label={ph ? "Pharmacy licence number" : "Health licence number"} value={f.license_number} onChange={set("license_number")} />
           <Input label="Email" type="email" value={f.email} onChange={set("email")} required />
           <Input label="Phone" value={f.phone} onChange={set("phone")} required />
-          <Input full label="Street address" value={f.address} onChange={set("address")} required />
-          <Input label="Town or city" value={f.city} onChange={set("city")} required />
-          <Input label="District or region" value={f.district} onChange={set("district")} />
-          <Input label="Country" value={f.country} onChange={set("country")} required />
           <Input label="Website" value={f.website} onChange={set("website")} />
           <Input full label="About"><textarea className="input" rows={2} value={f.description} onChange={set("description")} /></Input>
         </div>
+        <Notice>No address is entered here. After approving, the {ph ? "pharmacy" : "clinic"} admin presses <b>Use my location</b> the first time they sign in, and the address, town, district and country are filled in from that position.</Notice>
         <p className="group-title">{ph ? "Pharmacy admin" : "Clinic admin"}</p>
         <div className="grid2">
           <Input label="Full name" value={f.admin_name} onChange={set("admin_name")} required />

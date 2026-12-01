@@ -3,6 +3,7 @@ import { useAuth } from "./auth";
 import Shell from "./components/Shell";
 import { Spinner } from "./components/ui";
 import ServerBanner from "./components/ServerBanner";
+import LocationGate from "./components/LocationGate";
 import Login from "./pages/Login";
 import About from "./pages/public/About";
 import ClinicPage from "./pages/public/ClinicPage";
@@ -19,6 +20,8 @@ function Guard({ superadmin }) {
   if (loading) return <Spinner />;
   if (!user) return <Navigate to={superadmin ? "/superadmin" : "/login"} replace />;
   if (!!superadmin !== !!user.is_superadmin) return <Navigate to={user.is_superadmin ? "/super" : "/app"} replace />;
+  // After the clinic is approved, its admin must first detect the exact location with "Use my location" before using the system.
+  if (user.clinic && (user.roles || [user.role]).includes("admin") && user.clinic.status === "active" && user.clinic.location_set === false) return <LocationGate />;
   return <Shell />;
 }
 

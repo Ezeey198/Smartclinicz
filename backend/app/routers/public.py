@@ -130,7 +130,7 @@ def clinics(type: str | None = None, q: str | None = None, db: Session = Depends
         kind = "pharmacy" if c.clinic_class == "P" else "clinic"
         if not p["listed"] or (type in ("clinic", "pharmacy") and kind != type):
             continue
-        hay = f"{c.name} {c.city} {c.district} {c.country} {p['tagline']} {' '.join(s['name'] for s in p['services'])}".lower()
+        hay = f"{c.name} {c.city or ''} {c.district or ''} {c.country or ''} {p['tagline']} {' '.join(s['name'] for s in p['services'])}".lower()
         if term and term not in hay:
             continue
         out.append({"code": c.code, "name": c.name, "type": kind, "clinic_class": c.clinic_class, "city": c.city, "country": c.country, "tagline": p["tagline"],

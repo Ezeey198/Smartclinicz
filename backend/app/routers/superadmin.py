@@ -17,8 +17,8 @@ from ..security import new_link_token
 
 router = APIRouter(prefix="/superadmin", tags=["superadmin"], dependencies=[Depends(superadmin_only)])
 
-EDITABLE = ["name", "registration_number", "license_number", "email", "phone", "website",
-            "address", "city", "district", "country", "description"]
+# The address, town, district and country are not typed by anyone: they come from the exact position the clinic admin approves on their own device.
+EDITABLE = ["name", "registration_number", "license_number", "email", "phone", "website", "description"]
 
 
 class ClinicIn(BaseModel):
@@ -29,10 +29,6 @@ class ClinicIn(BaseModel):
     email: EmailStr
     phone: str
     website: str | None = None
-    address: str
-    city: str
-    district: str | None = None
-    country: str
     description: str | None = None
     admin_name: str = Field(min_length=2)
     admin_email: EmailStr
@@ -52,7 +48,7 @@ def _code(db: Session, cls: str) -> str:
 
 def _row(c: Clinic) -> dict:
     d = {k: getattr(c, k) for k in ["id", "code", "clinic_class", "name", "registration_number", "license_number", "email",
-                                    "phone", "website", "address", "city", "district", "country", "description", "status"]}
+                                    "phone", "website", "address", "city", "district", "country", "description", "status", "latitude", "longitude"]}
     d["created_at"] = c.created_at.isoformat() if c.created_at else None
     d["approved_at"] = c.approved_at.isoformat() if c.approved_at else None
     admin = next((u for u in c.users if u.role == "admin"), None)
@@ -84,7 +80,7 @@ def create_clinic(body: ClinicIn, db: Session = Depends(get_db)):
     # A clinic always gets the default roles and the default (patient-journey) workflow; the internal key is "B". Pharmacies are "P".
     data["clinic_class"] = "P" if data.pop("kind") == "pharmacy" else "B"
     for _ in range(5):  # the database also enforces unique codes; retry in the rare case of a clash
-        clinic = Clinic(code=_code(db, body.clinic_class), status="pending", approval_token=new_link_token(), extra_roles="[]", **data)
+        clinic = Clinic(code=_code(db, data["clinic_class"]), status="pending", approval_token=new_link_token(), extra_roles="[]", **data)
         db.add(clinic)
         try:
             db.flush()

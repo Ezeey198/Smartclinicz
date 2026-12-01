@@ -26,7 +26,7 @@ def me_payload(user: User) -> dict:
     roles = role_list(user)
     return {**base, "role": str(user.role), "roles": roles, "role_label": " + ".join(label_for(r, c.clinic_class) for r in roles), "is_superadmin": False,
             "clinic": {"id": c.id, "code": c.code, "name": c.name, "clinic_class": c.clinic_class, "status": c.status,
-                       "subscription": sub_state(c)},
+                       "subscription": sub_state(c), "location_set": c.latitude is not None and c.longitude is not None},
             "modules": modules}
 
 

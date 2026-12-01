@@ -15,16 +15,18 @@ from ..models import (Activity, Appointment, Encounter, Product, Sale, SaleLine,
                       Prescription, User, Visit)
 from ..models import role_list
 from ..roles import DEFAULT_ROLES, ROLE_LABELS, desc_for, enabled_roles, extra_roles, label_for, module_level, custom_roles
+from .. import geo
 from ..security import new_link_token
 
 router = APIRouter(prefix="/clinic", tags=["clinic"])
 
-PROFILE_FIELDS = ["name", "registration_number", "license_number", "email", "phone", "website",
-                  "address", "city", "district", "country", "description"]
+PROFILE_FIELDS = ["name", "registration_number", "license_number", "email", "phone", "website", "description"]    # what the admin can type
+LOCATION_FIELDS = ["address", "city", "district", "country"]       # never typed: they come from the position the admin approves
 
 
 def _clinic(c):
-    d = {k: getattr(c, k) for k in ["id", "code", "clinic_class", "status", "latitude", "longitude"] + PROFILE_FIELDS}
+    d = {k: getattr(c, k) for k in ["id", "code", "clinic_class", "status", "latitude", "longitude"] + PROFILE_FIELDS + LOCATION_FIELDS}
+    d["location_set"] = c.latitude is not None and c.longitude is not None
     d["approved_at"] = c.approved_at.isoformat() if c.approved_at else None
     return d
 
@@ -48,20 +50,68 @@ def _coord(v, lo, hi, name):
 
 @router.patch("/profile")
 def update_profile(payload: dict = Body(...), user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    """The clinic's typed details. The location is not here: it can only be set by detecting the device's position (POST /clinic/location)."""
     c = user.clinic
-    if "latitude" in payload or "longitude" in payload:       # the exact location: both numbers, or neither
-        lat, lng = _coord(payload.get("latitude"), -90, 90, "Latitude"), _coord(payload.get("longitude"), -180, 180, "Longitude")
-        if (lat is None) != (lng is None):
-            raise HTTPException(400, "Give both latitude and longitude, or leave both empty.")
-        if (lat, lng) != (c.latitude, c.longitude):
-            log(db, user, "settings", "updated", f"{user.full_name} {'set' if lat is not None else 'cleared'} the exact location of the clinic", {"latitude": lat, "longitude": lng})
-        c.latitude, c.longitude = lat, lng
     for k in PROFILE_FIELDS:
         if k in payload and (k != "name" or payload[k]):
             setattr(c, k, payload[k] or None)
     log(db, user, "settings", "updated", f"{user.full_name} updated the clinic profile", {k: payload[k] for k in PROFILE_FIELDS if k in payload})
     db.commit()
     return _clinic(c)
+
+
+def _detected(payload):
+    """The position the browser reported: latitude, longitude and how exact it is. A position that is not exact enough is refused."""
+    lat, lng = _coord(payload.get("latitude"), -90, 90, "Latitude"), _coord(payload.get("longitude"), -180, 180, "Longitude")
+    if lat is None or lng is None:
+        raise HTTPException(400, "Your position was not received. Press Use my location and allow location access.")
+    try:
+        acc = float(payload.get("accuracy"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Your device did not say how exact the position is. Press Use my location again.")
+    if acc > geo.MAX_ACCURACY_M:
+        raise HTTPException(422, f"Your position is only accurate to about {round(acc)} m. For the exact location, press Use my location again from a phone with GPS turned on, standing at the pharmacy or clinic.")
+    return lat, lng, acc
+
+
+@router.post("/location/preview")
+def location_preview(payload: dict = Body(...), user: User = Depends(clinic_admin_only)):
+    """Shows what the system works out from the detected position, so the admin can check it before approving it."""
+    lat, lng, acc = _detected(payload)
+    found = geo.reverse_geocode(lat, lng)
+    return {"latitude": lat, "longitude": lng, "accuracy_m": round(acc), "found": bool(found), **(found or {"address": None, "city": None, "district": None, "country": None})}
+
+
+@router.post("/location")
+def set_location(payload: dict = Body(...), user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    """The admin approves the detected position. The address, town, district and country are filled in from it, not typed."""
+    c = user.clinic
+    lat, lng, acc = _detected(payload)
+    found = geo.reverse_geocode(lat, lng)
+    had = c.latitude is not None
+    c.latitude, c.longitude = lat, lng
+    if found:
+        for k in LOCATION_FIELDS:
+            setattr(c, k, found.get(k))
+    log(db, user, "settings", "updated", f"{user.full_name} {'changed' if had else 'set'} the location of the {'pharmacy' if c.clinic_class == 'P' else 'clinic'} using their device's position",
+        {"latitude": lat, "longitude": lng, "accuracy_m": round(acc), "address_found": bool(found)})
+    db.commit()
+    return {**_clinic(c), "address_found": bool(found)}
+
+
+@router.post("/location/refresh-address")
+def refresh_address(user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    """Looks the address up again from the saved position (for when the lookup service was unreachable when the location was saved)."""
+    c = user.clinic
+    if c.latitude is None or c.longitude is None:
+        raise HTTPException(400, "The location has not been set yet.")
+    found = geo.reverse_geocode(c.latitude, c.longitude)
+    if not found:
+        raise HTTPException(503, "The address lookup service could not be reached. Try again in a moment.")
+    for k in LOCATION_FIELDS:
+        setattr(c, k, found.get(k))
+    db.commit()
+    return {**_clinic(c), "address_found": True}
 
 
 @router.get("/roles")

@@ -29,7 +29,7 @@ export function ApproveClinic() {
   if (done) return (
     <Card><h2>{done.name} is approved</h2><p>Your clinic is now active. Sign in with this code:</p>
       <Band code={done.clinic_code} cls={done.clinic_code[2]} size="xl" />
-      <p className="hint">Also activate your own account from the second email we sent you.</p>
+      <p className="hint">Also activate your own account from the second email we sent you. The first time you sign in, press <b>Use my location</b> while you are at the {done.clinic_code?.startsWith("PH") ? "pharmacy" : "clinic"} so its exact location is saved.</p>
       <Link className="btn primary" to="/login">Go to sign in</Link></Card>
   );
   return (
@@ -39,7 +39,6 @@ export function ApproveClinic() {
       <dl className="facts">
         <dt>Clinic</dt><dd>{info.name}</dd><dt>Code</dt><dd><Band code={info.code} cls={info.clinic_class} /></dd>
         <dt>Type</dt><dd>{info.clinic_class === "P" ? "Pharmacy" : "Clinic"}</dd>
-        <dt>Location</dt><dd>{[info.address, info.city].filter(Boolean).join(", ") || "—"}</dd>
         <dt>Contact</dt><dd>{[info.email, info.phone].filter(Boolean).join(" · ")}</dd>
         {info.registration_number && (<><dt>Registration</dt><dd>{info.registration_number}</dd></>)}
       </dl>
