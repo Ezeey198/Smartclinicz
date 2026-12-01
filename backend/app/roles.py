@@ -38,7 +38,7 @@ def enabled_roles(clinic):
     return DEFAULT_ROLES + extra_roles(clinic)
 _B = ["patients", "appointments", "visits", "lab", "pharmacy", "inventory", "billing", "prices", "accounts"]
 CLASS_MODULES = {"B": _B + ["cases"], "A": _B + ["imaging", "hr", "payroll"]}
-CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts"]
+CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "customers", "prescriptions", "returns", "stocktake", "registers", "finance"]
 CLASS_NAMES = {"A": "Clinic", "B": "Clinic", "P": "Pharmacy"}   # shown to people; the clinic class itself is internal
 
 ROLE_DESC = {
@@ -50,10 +50,10 @@ ROLE_DESC = {
     "receptionist": "Receives the patient, records or finds the patient file, and assigns the patient to an available doctor.",
     "accountant": "Receives the bill from the pharmacist, reviews payments, stamps and prints the final documents.",
     "radiologist": "Works like the lab technician for imaging: X-ray, ultrasound and scans requested by the doctor.",
-    "pharmacy_seller": "Sells medicines at the counter, takes payment and prints receipts.",
+    "pharmacy_seller": "Serves customers, sells approved medicines, takes payment, issues receipts, records prescriptions and customers, requests returns, checks stock and reports low stock, damage and incidents.",
 }
 ADMIN_LABEL = {"P": "Pharmacy admin"}
-ADMIN_DESC = {"P": "Full control of the pharmacy: products, stock, suppliers, purchases, sales, reports, staff, wallet and subscription."}
+ADMIN_DESC = {"P": "Full control of the pharmacy: medicines, stock, expiry, suppliers, purchasing, prices, prescriptions, refunds, finances, registers, reports, staff and permissions."}
 
 
 def label_for(role, clinic_class):
@@ -91,6 +91,12 @@ MODULE_ACCESS = {
     "suppliers": {"write": [], "read": []},
     "purchases": {"write": [], "read": []},
     "sales": {"write": ["pharmacy_seller"], "read": []},
+    "customers": {"write": ["pharmacy_seller"], "read": []},          # the customer register
+    "prescriptions": {"write": ["pharmacy_seller"], "read": []},      # the seller records and refers; only the admin verifies
+    "returns": {"write": ["pharmacy_seller"], "read": []},            # the seller requests; only the admin approves refunds
+    "stocktake": {"write": ["pharmacy_seller"], "read": []},          # the seller assists with counting; only the admin finalizes
+    "registers": {"write": ["pharmacy_seller"], "read": []},          # incidents, handover, cleaning, temperatures; the admin sees every register
+    "finance": {"write": ["pharmacy_seller"], "read": []},            # the seller's own daily summary and cash closing
 }
 
 

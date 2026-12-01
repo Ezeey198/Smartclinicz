@@ -240,9 +240,14 @@ def _sale(db, s):
 
 @router.post("/sales", status_code=201)
 def create_sale(body: SaleIn, user=Depends(sell), db: Session = Depends(get_db)):
-    if body.payment_method not in ("cash", "mobile_money", "card"):
-        raise HTTPException(422, "Choose cash, mobile money or card.")
-    if body.payment_method != "cash" and not (body.payment_ref or "").strip():
+    if body.payment_method not in ("cash", "mobile_money", "card", "credit"):
+        raise HTTPException(422, "Choose cash, mobile money, card or credit.")
+    if body.payment_method == "credit":
+        if user.role != "admin":
+            raise HTTPException(403, "Credit (pay later) sales must be approved by the pharmacy admin. Ask the admin to make this sale.")
+        if not (body.customer_id or (body.customer_phone or "").strip()):
+            raise HTTPException(422, "A credit sale needs a registered customer (choose one, or enter their phone number).")
+    if body.payment_method not in ("cash", "credit") and not (body.payment_ref or "").strip():
         raise HTTPException(422, "Enter the transaction reference for this payment.")
     cid, today = user.clinic_id, _today()
     made, moves, subtotal, products = [], [], 0.0, {}
@@ -283,8 +288,8 @@ def create_sale(body: SaleIn, user=Depends(sell), db: Session = Depends(get_db))
         raise HTTPException(403, f"You can give a discount of up to {limit:g}% ({subtotal * limit / 100:,.0f} on this sale). Ask the pharmacy admin for more.")
     discount = min(body.discount, subtotal)
     total = round(subtotal - discount, 2)
-    paid = body.amount_paid if (body.payment_method == "cash" and body.amount_paid is not None) else total
-    if paid + 0.001 < total:
+    paid = 0.0 if body.payment_method == "credit" else body.amount_paid if (body.payment_method == "cash" and body.amount_paid is not None) else total
+    if body.payment_method != "credit" and paid + 0.001 < total:
         raise HTTPException(400, f"The amount paid (UGX {paid:,.0f}) is less than the total (UGX {total:,.0f}).")
     cname, cphone = (body.customer_name or "").strip() or None, (body.customer_phone or "").strip() or None
     cust = None
@@ -322,8 +327,8 @@ def create_sale(body: SaleIn, user=Depends(sell), db: Session = Depends(get_db))
                                  details=json.dumps({"medicine": p.name, "code": p.medicine_code, "quantity": qty, "balance_after": left, "customer": cname, "prescriber": rx.prescriber if rx else None, "prescription": rx.rx_no if rx else None, "receipt": sale.receipt_no})))
         before_total = left + sum(t for (pp, _b, t, _x, _y) in moves if pp.id == p.id)
         if p.reorder_level is not None and before_total > p.reorder_level >= left:       # fell to the reorder level just now
-            notify_roles(db, cid, ["admin"], "Low stock", f"{p.name} is down to {left:g} {p.unit or ''}. Reorder level is {p.reorder_level:g}.", link="/app/stock", kind="stock_alert")
-    if total > 0:
+            notify_roles(db, cid, ["admin"], "Low stock", f"{p.name} is down to {left:g} {p.unit or ''}. Reorder level is {p.reorder_level:g}.", link="/app/products", kind="stock_alert")
+    if total > 0 and body.payment_method != "credit":          # a credit sale brings no money in until the customer pays their debt
         wallet_post(db, user.clinic, user, "sale", total, method=body.payment_method, reference=sale.receipt_no, description=f"Sale {sale.receipt_no}" + (f" (ref {sale.payment_ref})" if sale.payment_ref else ""))
     items = sum(l.quantity for l in made)
     log(db, user, "sales", "created", f"{user.full_name} sold {items:g} item(s) for UGX {total:,.0f} ({sale.receipt_no})",
@@ -381,7 +386,7 @@ def void_sale(sid: int, body: VoidIn, user=Depends(clinic_admin_only), db: Sessi
             if prod:
                 ph.move(db, user, prod, b, "returned", l.quantity, before, b.quantity, f"Cancelled sale {s.receipt_no}")
     s.status, s.void_reason, s.voided_by = "voided", body.reason, user.full_name
-    if s.total:
+    if s.total and s.payment_method != "credit":
         wallet_post(db, user.clinic, user, "sale_void", -s.total, method=s.payment_method, reference=s.receipt_no, description=f"Cancelled sale {s.receipt_no}", allow_negative=True)
     log(db, user, "sales", "voided", f"{user.full_name} cancelled sale {s.receipt_no} (UGX {s.total:,.0f})", {"reason": body.reason, "sold_by": s.sold_by})
     db.commit()
@@ -396,7 +401,9 @@ def report(days: int = 30, user=Depends(clinic_admin_only), db: Session = Depend
     sales = db.query(Sale).filter(Sale.clinic_id == user.clinic_id, Sale.status == "completed", Sale.created_at >= since).all()
     ids = {s.id for s in sales}
     lines = [l for l in db.query(SaleLine).filter(SaleLine.clinic_id == user.clinic_id, SaleLine.sale_id.in_(ids or {0}))]
-    revenue = sum(s.total or 0 for s in sales)
+    from ..models import PharmReturn
+    refunds = sum(r.refund_amount or 0 for r in db.query(PharmReturn).filter(PharmReturn.clinic_id == user.clinic_id, PharmReturn.status == "approved", PharmReturn.decided_at >= since))
+    revenue = sum(s.total or 0 for s in sales) - refunds
     cogs = sum((l.quantity or 0) * (l.unit_cost or 0) for l in lines)
     day, seller, method, prod = {}, {}, {}, {}
     for s in sales:
@@ -411,7 +418,7 @@ def report(days: int = 30, user=Depends(clinic_admin_only), db: Session = Depend
         p = prod.setdefault(l.product_name, {"name": l.product_name, "quantity": 0.0, "revenue": 0.0})
         p["quantity"] += l.quantity or 0
         p["revenue"] += l.line_total or 0
-    return {"days": days, "revenue": revenue, "cost_of_goods": cogs, "gross_profit": revenue - cogs, "sales": len(sales),
+    return {"days": days, "refunds": refunds, "revenue": revenue, "cost_of_goods": cogs, "gross_profit": revenue - cogs, "sales": len(sales),
             "average_sale": revenue / len(sales) if sales else 0, "items_sold": sum(l.quantity or 0 for l in lines),
             "by_day": sorted(day.values(), key=lambda r: r["day"]), "by_seller": sorted(seller.values(), key=lambda r: -r["revenue"]),
             "by_method": [{"method": k, "total": v} for k, v in method.items()], "top_products": sorted(prod.values(), key=lambda r: -r["revenue"])[:10]}

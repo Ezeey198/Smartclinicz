@@ -114,7 +114,7 @@ def _load(name: str):
         return None
 
 
-ROUTERS = ["auth", "superadmin", "clinic", "finance", "patient_file", "wallet", "subscription", "activity", "stock", "stockroom", "pharmdesk", "payments",
+ROUTERS = ["auth", "superadmin", "clinic", "finance", "patient_file", "wallet", "subscription", "activity", "stock", "stockroom", "pharmdesk", "phops", "payments",
            "stamps", "cases", "pharmacy", "public", "public_page", "notifications", "profile", "attendance", "chat", "portal"]
 for _name in ROUTERS:
     _mod = _load(_name)
@@ -152,7 +152,7 @@ async def health():
     except Exception:
         pass
     routes = {r.path for r in app.routes if hasattr(r, "path")}
-    features = {"pharmacy_desk": "/api/pharm/overview" in routes, "stock_batches": "/api/stockroom" in routes, "patient_portal": "/api/portal/me" in routes, "notifications": "/api/notifications" in routes}
+    features = {"pharmacy_desk": "/api/pharm/overview" in routes, "pharmacy_operations": "/api/ph/rx" in routes, "stock_batches": "/api/stockroom" in routes, "patient_portal": "/api/portal/me" in routes, "notifications": "/api/notifications" in routes}
     ok = STATE["database"] == "ok" and not STATE["problems"]
     return {"status": "ok" if ok else "degraded", "version": APP_VERSION, "database": STATE["database"], "uploads": STATE["uploads"],
             "problems": STATE["problems"], "stamp_types": stamp_types, "case_workflow": True, "features": features}

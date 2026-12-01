@@ -18,7 +18,7 @@ MAX_FAILS = 3          # wrong passwords before an account is locked (the supera
 
 
 def me_payload(user: User) -> dict:
-    base = {"id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone, "avatar": user.avatar, "theme": user.theme or "teal"}
+    base = {"id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone, "avatar": user.avatar, "theme": user.theme or "teal", "discount_pct": user.discount_pct or 0}
     if user.is_superadmin:
         return {**base, "role": "superadmin", "roles": ["superadmin"], "role_label": "Superadmin", "is_superadmin": True}
     c = user.clinic

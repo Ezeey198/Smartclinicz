@@ -349,4 +349,6 @@ def _pharmacy_dashboard(db, user, start):
                 "low_list": [{"id": p.id, "name": p.name, "quantity": totals.get(p.id, 0), "unit": p.unit, "reorder_level": p.reorder_level} for p in low[:8]]})
     if admin:
         out["stock_value"] = value
+    from .phops import dashboard_extra
+    out.update(dashboard_extra(db, user))
     return out

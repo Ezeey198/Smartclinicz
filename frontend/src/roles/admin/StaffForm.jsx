@@ -4,7 +4,7 @@ import { Input, Modal, Notice } from "../../components/ui";
 
 export default function StaffForm({ u, me, roles, onClose, onDone }) {
   const isNew = !u.id;
-  const [f, setF] = useState({ full_name: u.full_name || "", email: u.email || "", phone: u.phone || "", qualification: u.qualification || "", job_title: u.job_title || "", role: u.role || roles[1]?.value || "" });
+  const [f, setF] = useState({ full_name: u.full_name || "", email: u.email || "", phone: u.phone || "", qualification: u.qualification || "", job_title: u.job_title || "", role: u.role || roles[1]?.value || "", discount_pct: u.discount_pct ?? 0 });
   const [extra, setExtra] = useState((u.roles || []).slice(1));
   const [err, setErr] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -12,8 +12,8 @@ export default function StaffForm({ u, me, roles, onClose, onDone }) {
     e.preventDefault(); setErr("");
     try {
       const more = extra.filter((x) => x !== f.role);
-      if (isNew) { const r = await api.post("/clinic/users", { ...f, extra_roles: more }); onDone("Account created.", r.data.email); }
-      else { await api.patch(`/clinic/users/${u.id}`, { full_name: f.full_name, phone: f.phone, qualification: f.qualification, job_title: f.job_title, roles: [f.role, ...more] }); onDone("Changes saved."); }
+      if (isNew) { const r = await api.post("/clinic/users", { ...f, discount_pct: Number(f.discount_pct) || 0, extra_roles: more }); onDone("Account created.", r.data.email); }
+      else { await api.patch(`/clinic/users/${u.id}`, { full_name: f.full_name, phone: f.phone, qualification: f.qualification, job_title: f.job_title, discount_pct: Number(f.discount_pct) || 0, roles: [f.role, ...more] }); onDone("Changes saved."); }
     } catch (x) { setErr(errMsg(x)); }
   };
   return (
@@ -26,6 +26,7 @@ export default function StaffForm({ u, me, roles, onClose, onDone }) {
           <Input label="Qualification" value={f.qualification} onChange={set("qualification")} hint="e.g. Diploma in Pharmacy" />
           <Input label="Job title" value={f.job_title} onChange={set("job_title")} />
           <Input full label="Role" hint={roles.find((r) => r.value === f.role)?.description}><select className="input" value={f.role} onChange={set("role")} disabled={me}>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></Input>
+          {[f.role, ...extra].includes("pharmacy_seller") && <Input full label="Discount this seller may give (% of a sale)" type="number" min="0" max="100" step="any" value={f.discount_pct} onChange={set("discount_pct")} hint="0 means the seller cannot give discounts. Anything above this needs the pharmacy admin." />}
         </div>
         {roles.filter((r) => r.value !== f.role && r.value !== "admin").length > 0 && (
           <div className="fld full">

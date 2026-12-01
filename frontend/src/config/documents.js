@@ -102,7 +102,8 @@ export const DOCS = {
       ].filter(Boolean) };
   },
   sale_receipt: (s) => ({ type: "sale_receipt", id: s.id, ref: s.receipt_no, title: "Sales receipt", optionalStamp: true,
-    meta: [["Date", fmtStamp(s.created_at)], ["Customer", s.customer_name || "Walk-in customer"], ["Payment", label(s.payment_method)], ["Status", s.status === "voided" ? "CANCELLED" : "Paid"]],
+    meta: [["Date", fmtStamp(s.created_at)], ["Customer", s.customer_name || "Walk-in customer"], ["Served by", s.sold_by], ["Payment", label(s.payment_method)], ...(s.payment_ref ? [["Reference", s.payment_ref]] : []),
+      ["Status", s.status === "voided" ? "CANCELLED" : s.payment_method === "credit" ? "On credit (not yet paid)" : "Paid"]],
     sections: [{ table: { cols: ["Item", "Qty", "Price", "Amount"], rows: s.lines.map((l) => [l.product_name, l.quantity, ugx(l.unit_price), ugx(l.line_total)]) } },
       { rows: [["Subtotal", ugx(s.subtotal)], ...(s.discount ? [["Discount", ugx(s.discount)]] : []), ["Total", ugx(s.total)], ["Amount paid", ugx(s.amount_paid)], ["Change", ugx(s.change_given)]] }] }),
 };

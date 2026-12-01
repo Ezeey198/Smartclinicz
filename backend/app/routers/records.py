@@ -235,6 +235,13 @@ def _product_delete(db, user, o):
     db.query(StockBatch).filter(StockBatch.product_id == o.id, StockBatch.clinic_id == user.clinic_id).delete()
 
 
+def _supplier_delete(db, user, o):
+    """Purchase records must stay traceable, so a supplier that stock was bought from cannot be deleted."""
+    from ..models import PharmPurchase, Purchase
+    if db.query(Purchase.id).filter(Purchase.supplier_id == o.id, Purchase.clinic_id == user.clinic_id).first() or db.query(PharmPurchase.id).filter(PharmPurchase.supplier_id == o.id, PharmPurchase.clinic_id == user.clinic_id).first():
+        raise HTTPException(400, "This supplier has purchase records, so it cannot be deleted.")
+
+
 _none = lambda o: ""
 
 
@@ -308,6 +315,6 @@ routers = [
                  "selling_price": "float", "buying_price": "float", "prescription_required": "bool", "controlled": "bool", "strength": "str", "dosage_form": "str",
                  "description": "str", "location": "str"},
                 required=["name", "selling_price"], noun="product", before_delete=_product_delete, after_create=_product_created),
-    make_router("suppliers", Supplier, {"name": "str", "phone": "str", "email": "str", "address": "str", "notes": "str"},
-                required=["name"], noun="supplier"),
+    make_router("suppliers", Supplier, {"name": "str", "contact_person": "str", "phone": "str", "email": "str", "address": "str", "notes": "str"},
+                required=["name"], noun="supplier", before_delete=_supplier_delete),
 ]

@@ -187,25 +187,32 @@ export const payrollColumns = [
   { key: "note", label: "Note" }, { key: "paid_by", label: "Paid by" }, { key: "created_at", label: "Paid on", type: "stamp" },
 ];
 
-export const productFields = [
-  { name: "name", label: "Product name", required: true, full: true },
+// The product form. The category list comes from the pharmacy's own medicine categories (Categories page).
+export const productFieldsFor = (categories = []) => [
+  { name: "name", label: "Medicine / product name", required: true, full: true },
   { name: "generic_name", label: "Generic name" },
-  { name: "category", label: "Category", type: "select", options: ["Antibiotic", "Analgesic", "Antimalarial", "Antihypertensive", "Antidiabetic", "Vitamin and supplement", "Cough and cold", "Skin care", "Medical supplies", "Other"] },
-  { name: "unit", label: "Unit (tablet, bottle, box…)" }, { name: "sku", label: "Barcode or code" },
+  { name: "category", label: "Category", type: "select", options: categories.map((c) => ({ value: c, label: c })) },
+  { name: "strength", label: "Strength (e.g. 500 mg)" }, { name: "dosage_form", label: "Dosage form (tablet, syrup, cream…)" },
+  { name: "unit", label: "Unit (tablet, bottle, box…)" }, { name: "sku", label: "Barcode or product code" },
+  { name: "buying_price", label: "Usual buying price per unit (UGX)", type: "number" },
   { name: "selling_price", label: "Selling price per unit (UGX)", type: "number", required: true },
   { name: "reorder_level", label: "Reorder when stock falls to", type: "number" },
+  { name: "location", label: "Where it is stored (shelf, fridge…)" },
   { name: "prescription_required", label: "Needs a prescription?", type: "select", options: ["no", "yes"] },
+  { name: "controlled", label: "Controlled medicine?", type: "select", options: ["no", "yes"] },
+  { name: "description", label: "Description", full: true },
 ];
+export const productFields = productFieldsFor([]);
 export const productColumns = [
-  { key: "name", label: "Product", render: (r) => <><b>{r.name}</b> {r.prescription_required && <Pill tone="blue">Rx</Pill>}<div className="sub">{r.generic_name}</div></> },
+  { key: "name", label: "Product", render: (r) => <><b>{r.name}</b> {r.prescription_required && <Pill tone="blue">Rx</Pill>} {r.controlled && <Pill tone="coral">Controlled</Pill>}<div className="sub">{[r.medicine_code, r.generic_name, r.strength, r.dosage_form].filter(Boolean).join(" · ")}</div></> },
   { key: "category", label: "Category" }, { key: "selling_price", label: "Price", type: "money" },
-  { key: "stock", label: "In stock", render: (r) => <>{r.stock} {r.unit || ""} {r.low && <Pill tone="coral">Low</Pill>}{r.expired_stock > 0 && <div className="sub" style={{ color: "var(--coral)" }}>{r.expired_stock} expired</div>}</> },
+  { key: "stock", label: "In stock", render: (r) => <>{r.stock} {r.unit || ""} {r.low && <Pill tone="coral">Low</Pill>}{r.stock <= 0 && <Pill tone="coral">Out</Pill>}{r.expired_stock > 0 && <div className="sub" style={{ color: "var(--coral)" }}>{r.expired_stock} expired</div>}{r.held_stock > 0 && <div className="sub" style={{ color: "var(--amber)" }}>{r.held_stock} held apart</div>}</> },
   { key: "next_expiry", label: "Next expiry" },
 ];
 export const supplierFields = [
-  { name: "name", label: "Supplier name", required: true, full: true }, { name: "phone", label: "Phone" }, { name: "email", label: "Email" },
+  { name: "name", label: "Supplier name", required: true, full: true }, { name: "contact_person", label: "Contact person" }, { name: "phone", label: "Phone" }, { name: "email", label: "Email" },
   { name: "address", label: "Address", full: true }, { name: "notes", label: "Notes", full: true },
 ];
 export const supplierColumns = [
-  { key: "name", label: "Supplier", strong: true }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" }, { key: "address", label: "Address" },
+  { key: "name", label: "Supplier", strong: true }, { key: "contact_person", label: "Contact" }, { key: "phone", label: "Phone" }, { key: "email", label: "Email" }, { key: "address", label: "Address" },
 ];
