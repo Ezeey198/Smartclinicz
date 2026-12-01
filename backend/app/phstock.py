@@ -1,6 +1,7 @@
 """Stock keeping for the standalone pharmacy: automatic Stock IDs and medicine codes, the oldest-expiry-first rule, and the stock movement register.
 Every change to stock is written to the movement register (the stock card), using the same StockAdjustment table the clinic stock uses."""
 from datetime import datetime
+from sqlalchemy import func
 from .models import Product, StockAdjustment, StockBatch
 from .stockkeeping import next_code
 
@@ -17,6 +18,16 @@ def move(db, user, product, batch, kind, change, before, after, reason):
 
 def new_stock_no(db, clinic_id):
     return next_code(db, StockBatch, StockBatch.stock_no, clinic_id, "STK")
+
+
+def new_batch_no(db, clinic_id):
+    """The next automatic batch number for this pharmacy: BAT-000001, BAT-000002... Every batch that comes in gets its own."""
+    top = db.query(func.max(StockBatch.batch_no)).filter(StockBatch.clinic_id == clinic_id, StockBatch.batch_no.like("BAT-%")).scalar()
+    try:
+        n = int(top.split("-")[1]) + 1 if top else 1
+    except (ValueError, IndexError):
+        n = db.query(StockBatch.id).filter(StockBatch.clinic_id == clinic_id).count() + 1
+    return f"BAT-{n:06d}"
 
 
 def new_med_code(db, clinic_id):

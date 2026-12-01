@@ -73,21 +73,21 @@ function NewOrder({ onClose, onDone }) {
 function Receive({ o, onClose, onDone }) {
   const [inv, setInv] = useState(o.supplier_invoice || "");
   const [wallet, setWallet] = useState("no");
-  const [rows, setRows] = useState(o.lines.filter((l) => l.qty_received < l.qty_ordered).map((l) => ({ line_id: l.id, name: l.product_name, left: l.qty_ordered - l.qty_received, quantity: String(l.qty_ordered - l.qty_received), batch_no: "", mfg_date: "", expiry_date: "" })));
+  const [rows, setRows] = useState(o.lines.filter((l) => l.qty_received < l.qty_ordered).map((l) => ({ line_id: l.id, name: l.product_name, left: l.qty_ordered - l.qty_received, quantity: String(l.qty_ordered - l.qty_received), mfg_date: "", expiry_date: "" })));
   const [err, setErr] = useState("");
   const upd = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const submit = async (e) => {
     e.preventDefault(); setErr("");
-    try { await api.post(`/ph/orders/${o.id}/receive`, { supplier_invoice: inv || null, pay_from_wallet: wallet === "yes", lines: rows.map((r) => ({ line_id: r.line_id, quantity: Number(r.quantity || 0), batch_no: r.batch_no || null, mfg_date: r.mfg_date || null, expiry_date: r.expiry_date || null })) }); onDone(); } catch (x) { setErr(errMsg(x)); }
+    try { await api.post(`/ph/orders/${o.id}/receive`, { supplier_invoice: inv || null, pay_from_wallet: wallet === "yes", lines: rows.map((r) => ({ line_id: r.line_id, quantity: Number(r.quantity || 0), mfg_date: r.mfg_date || null, expiry_date: r.expiry_date || null })) }); onDone(); } catch (x) { setErr(errMsg(x)); }
   };
   return (
     <Modal title={`Receive delivery · ${o.ref_no}`} onClose={onClose} wide="xl">
       <form onSubmit={submit}>
-        <Notice>Check each item against the delivery note. Enter 0 for an item that did not arrive. The batch number and an expiry date that has not passed are required.</Notice>
-        <div className="scroll"><table className="table"><thead><tr><th>Medicine</th><th>Still to come</th><th>Received</th><th>Batch no.</th><th>Made</th><th>Expires</th></tr></thead>
+        <Notice>Check each item against the delivery note. Enter 0 for an item that did not arrive. Each item gets its own batch number automatically; the expiry date must not have passed.</Notice>
+        <div className="scroll"><table className="table"><thead><tr><th>Medicine</th><th>Still to come</th><th>Received</th><th>Made</th><th>Expires</th></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={r.line_id}><td><b>{r.name}</b></td><td>{r.left}</td><td><input className="input" type="number" min="0" max={r.left} step="any" value={r.quantity} onChange={(e) => upd(i, "quantity", e.target.value)} style={{ width: 90 }} /></td>
-              <td><input className="input" value={r.batch_no} onChange={(e) => upd(i, "batch_no", e.target.value)} /></td><td><input className="input" type="date" value={r.mfg_date} onChange={(e) => upd(i, "mfg_date", e.target.value)} /></td>
+              <td><input className="input" type="date" value={r.mfg_date} onChange={(e) => upd(i, "mfg_date", e.target.value)} /></td>
               <td><input className="input" type="date" value={r.expiry_date} onChange={(e) => upd(i, "expiry_date", e.target.value)} /></td></tr>))}</tbody></table></div>
         <div className="grid2" style={{ marginTop: 14 }}>
           <Input label="Supplier's invoice number" value={inv} onChange={(e) => setInv(e.target.value)} />

@@ -1,53 +1,74 @@
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../../api";
-import { Input, Modal, Notice, ugx } from "../ui";
+import { Empty, Input, Modal, Notice, Pill, Spinner, fmtStamp, label, ugx } from "../ui";
 
-const blankLine = { product_id: "", batch_no: "", expiry_date: "", quantity: "", unit_cost: "" };
-
-export default function ReceivePurchaseModal({ onClose, onDone }) {
-  const [products, setProducts] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
-  const [f, setF] = useState({ supplier_id: "", supplier_invoice: "", notes: "", pay_from_wallet: "yes" });
-  const [lines, setLines] = useState([{ ...blankLine }]);
+export function AddBatchModal({ product, onClose, onDone }) {
+  const [f, setF] = useState({ mfg_date: "", expiry_date: "", location: product.location || "", quantity: "", cost_price: product.buying_price ?? "" });
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { api.get("/pharmacy/stock").then((r) => setProducts(r.data)); api.get("/suppliers").then((r) => setSuppliers(r.data)); }, []);
-  const upd = (i, k, v) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
-  const valid = lines.filter((l) => l.product_id && Number(l.quantity) > 0);
-  const total = valid.reduce((s, l) => s + Number(l.quantity) * Number(l.unit_cost || 0), 0);
-
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
-    e.preventDefault(); setErr(""); setBusy(true);
-    try {
-      await api.post("/pharmacy/purchases", { supplier_id: f.supplier_id ? Number(f.supplier_id) : null, supplier_invoice: f.supplier_invoice || null, notes: f.notes || null, pay_from_wallet: f.pay_from_wallet === "yes",
-        lines: valid.map((l) => ({ product_id: Number(l.product_id), batch_no: l.batch_no || null, expiry_date: l.expiry_date || null, quantity: Number(l.quantity), unit_cost: Number(l.unit_cost || 0) })) });
-      onDone();
-    } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
+    e.preventDefault(); setErr("");
+    try { await api.post(`/pharmacy/products/${product.id}/batches`, { ...f, quantity: Number(f.quantity), cost_price: Number(f.cost_price || 0), mfg_date: f.mfg_date || null, expiry_date: f.expiry_date || null }); onDone(); } catch (x) { setErr(errMsg(x)); }
   };
   return (
-    <Modal title="Receive stock from a supplier" onClose={onClose} wide>
+    <Modal title={`Add stock · ${product.name}`} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="grid2">
-          <Input label="Supplier"><select className="input" value={f.supplier_id} onChange={(e) => setF({ ...f, supplier_id: e.target.value })}><option value="">No supplier recorded</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Input>
-          <Input label="Supplier's invoice number" value={f.supplier_invoice} onChange={(e) => setF({ ...f, supplier_invoice: e.target.value })} />
+          <Input label={`Quantity (${product.unit || "units"})`} type="number" min="0" step="any" value={f.quantity} onChange={set("quantity")} required />
+          <Input label="Cost price per unit (UGX)" type="number" min="0" step="any" value={f.cost_price} onChange={set("cost_price")} />
+          <Input label="Storage location" value={f.location} onChange={set("location")} />
+          <Input label="Manufacturing date" type="date" value={f.mfg_date} onChange={set("mfg_date")} />
+          <Input label="Expiry date" type="date" value={f.expiry_date} onChange={set("expiry_date")} />
         </div>
-        <p className="group-title">Items received</p>
-        {lines.map((l, i) => (
-          <div className="line pline" key={i}>
-            <select className="input" style={{ flex: "2 1 200px" }} value={l.product_id} onChange={(e) => upd(i, "product_id", e.target.value)}><option value="">Choose a product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <input className="input" placeholder="Batch no." value={l.batch_no} onChange={(e) => upd(i, "batch_no", e.target.value)} />
-            <input className="input" type="date" title="Expiry date" value={l.expiry_date} onChange={(e) => upd(i, "expiry_date", e.target.value)} />
-            <input className="input" type="number" min="0" step="any" placeholder="Qty" value={l.quantity} onChange={(e) => upd(i, "quantity", e.target.value)} />
-            <input className="input" type="number" min="0" step="any" placeholder="Unit cost" value={l.unit_cost} onChange={(e) => upd(i, "unit_cost", e.target.value)} />
-          </div>))}
-        <button type="button" className="btn ghost sm" onClick={() => setLines([...lines, { ...blankLine }])}>+ Add another item</button>
-        <div className="grid2" style={{ marginTop: 16 }}>
-          <Input label="Pay the supplier from the pharmacy wallet?"><select className="input" value={f.pay_from_wallet} onChange={(e) => setF({ ...f, pay_from_wallet: e.target.value })}><option value="yes">Yes, take {ugx(total)} from the wallet</option><option value="no">No, paid another way</option></select></Input>
-          <Input label="Notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
-        </div>
+        <Notice>For stock that came from a supplier, use Purchases so the supplier and cost are recorded. This is for opening stock. The Stock ID and batch number are made automatically.</Notice>
         {err && <Notice tone="error">{err}</Notice>}
-        <div className="modal-foot"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || valid.length === 0}>{busy ? "Saving…" : `Receive stock (${ugx(total)})`}</button></div>
+        <div className="modal-foot"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Add to stock</button></div>
       </form>
+    </Modal>
+  );
+}
+
+export function BatchesModal({ product, onClose, onChanged }) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
+  const load = () => api.get(`/pharmacy/products/${product.id}/batches`).then((r) => setRows(r.data)).catch((e) => setErr(errMsg(e)));
+  useEffect(() => { load(); }, []);
+  const today = new Date().toISOString().slice(0, 10);
+  const adjust = async (b) => {
+    const q = window.prompt(`Counted quantity for ${b.stock_no || "this batch"} (batch ${b.batch_no || "no number"})? Now ${b.quantity}.`, String(b.quantity));
+    if (q === null || q === "" || Number.isNaN(Number(q)) || Number(q) < 0) return;
+    const reason = window.prompt("Why is it being changed? (for example: stock count, breakage, expired)", "Stock count");
+    if (!reason || reason.trim().length < 3) return;
+    try { await api.post(`/pharmacy/batches/${b.id}/adjust`, { quantity: Number(q), reason }); await load(); onChanged(); } catch (x) { setErr(errMsg(x)); }
+  };
+  return (
+    <Modal title={`Batches · ${product.name}`} onClose={onClose} wide>
+      {err && <Notice tone="error">{err}</Notice>}
+      {!rows ? <Spinner /> : rows.length === 0 ? <Empty text="No stock batches yet." /> : (
+        <div className="scroll"><table className="table"><thead><tr><th>Stock ID</th><th>Batch</th><th>Expiry</th><th>Quantity</th><th>Cost price</th><th>Status</th><th /></tr></thead>
+          <tbody>{rows.map((b) => (
+            <tr key={b.id}><td><b>{b.stock_no}</b><div className="sub">{b.location || ""}</div></td><td>{b.batch_no || "-"}</td>
+              <td style={{ color: b.expiry_date && b.expiry_date < today ? "var(--coral)" : undefined }}>{b.expiry_date || "-"}{b.expiry_date && b.expiry_date < today && " (expired)"}</td>
+              <td>{b.quantity}</td><td>{ugx(b.cost_price)}</td><td>{(b.status || "usable") === "usable" ? <Pill tone="green">Usable</Pill> : <Pill tone="coral">{label(b.status)}</Pill>}</td>
+              <td className="row-actions"><button className="btn ghost sm" onClick={() => adjust(b)}>Correct quantity</button></td></tr>))}</tbody></table></div>
+      )}
+    </Modal>
+  );
+}
+
+// The stock card: everything received, sold, returned and adjusted for one medicine.
+export function StockCardModal({ product, onClose }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.get(`/ph/stockcard/${product.id}`).then((r) => setD(r.data)).catch((e) => setErr(errMsg(e))); }, []);
+  return (
+    <Modal title={`Stock card · ${product.name}`} onClose={onClose} wide>
+      {err && <Notice tone="error">{err}</Notice>}
+      {!d ? !err && <Spinner /> : d.rows.length === 0 ? <Empty text="No stock movements yet." /> : (
+        <div className="scroll"><table className="table"><thead><tr><th>When</th><th>Stock ID</th><th>Movement</th><th>Change</th><th>Balance after</th><th>Reason</th><th>By</th></tr></thead>
+          <tbody>{d.rows.map((x) => <tr key={x.id}><td className="sub">{fmtStamp(x.created_at)}</td><td>{x.stock_no || "-"}</td><td><Pill tone={x.change < 0 ? "coral" : x.change > 0 ? "green" : "gray"}>{label(x.kind)}</Pill></td>
+            <td><b>{x.change > 0 ? "+" : ""}{x.change}</b></td><td>{x.after}</td><td className="sub">{x.reason}</td><td>{x.user_name}</td></tr>)}</tbody></table></div>
+      )}
     </Modal>
   );
 }
