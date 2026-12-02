@@ -2,13 +2,15 @@
 Only the superadmin can edit the About content (PUT /public/about). Each clinic's own admin manages its page in public_page.py."""
 import json
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, defer
+from .. import geo
 from ..database import get_db
 from ..deps import superadmin_only
 from ..models import Clinic, MediaItem, SiteContent
+from .attendance import metres
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -89,10 +91,19 @@ def media_of(db, clinic_id):
     return photos, videos
 
 
-def _landing_media(db, kind, per_clinic, total):
+def _norm(x):
+    return (x or "").strip().lower()
+
+
+def _in_district(c, district, country=None):
+    """Is this clinic in the named district? (A clinic's district comes from the position its admin approved.)"""
+    return bool(district) and _norm(c.district) == _norm(district) and (not country or not c.country or _norm(c.country) == _norm(country))
+
+
+def _landing_media(db, kind, per_clinic, total, district=None, country=None):
     """The photos or videos that admins of approved, listed clinics and pharmacies uploaded to their public pages, for the landing page.
     Each clinic contributes its newest few so one busy clinic cannot crowd the others out; a clinic that hides itself, or is not approved, contributes nothing."""
-    shown = {c.id: c for c in db.query(Clinic).filter(Clinic.status == "active", Clinic.approved_at.isnot(None)) if profile_of(c)["listed"]}
+    shown = {c.id: c for c in db.query(Clinic).filter(Clinic.status == "active", Clinic.approved_at.isnot(None)) if profile_of(c)["listed"] and (not district or _in_district(c, district, country))}
     rows = (db.query(MediaItem.id, MediaItem.clinic_id, MediaItem.title, MediaItem.source, MediaItem.url)
             .filter(MediaItem.kind == kind, MediaItem.clinic_id.in_(list(shown) or [0])).order_by(MediaItem.id.desc()).limit(3000).all())
     taken, out = {}, []
@@ -108,15 +119,44 @@ def _landing_media(db, kind, per_clinic, total):
 
 
 @router.get("/videos")
-def slideshow_videos(db: Session = Depends(get_db)):
-    """The videos admins uploaded (files, YouTube or Vimeo links, direct links) for the landing page tiles."""
-    return _landing_media(db, "video", per_clinic=3, total=60)
+def slideshow_videos(district: str | None = None, country: str | None = None, db: Session = Depends(get_db)):
+    """The videos admins uploaded (files, YouTube or Vimeo links, direct links) for the landing page tiles; only from one district when it is named."""
+    return _landing_media(db, "video", per_clinic=3, total=60, district=district, country=country)
 
 
 @router.get("/photos")
-def slideshow_photos(db: Session = Depends(get_db)):
-    """The photos admins uploaded, for the landing page tiles."""
-    return _landing_media(db, "photo", per_clinic=6, total=120)
+def slideshow_photos(district: str | None = None, country: str | None = None, db: Session = Depends(get_db)):
+    """The photos admins uploaded, for the landing page tiles; only from one district when it is named."""
+    return _landing_media(db, "photo", per_clinic=6, total=120, district=district, country=country)
+
+
+@router.get("/district")
+def landing_district(lat: float | None = Query(default=None, ge=-90, le=90), lng: float | None = Query(default=None, ge=-180, le=180), db: Session = Depends(get_db)):
+    """The landing page map: the district the visitor is in (worked out from their position), the outline of that district, and every listed
+    clinic and pharmacy in it with its exact position. Without a position, the district with the most clinics and pharmacies is shown."""
+    listed = [c for c in db.query(Clinic).filter(Clinic.status == "active", Clinic.approved_at.isnot(None)).order_by(Clinic.name) if profile_of(c)["listed"]]
+    placed = [c for c in listed if c.latitude is not None and c.longitude is not None]
+    place, detected = None, False
+    if lat is not None and lng is not None:
+        place = geo.visitor_district(lat, lng)
+        if not (place and place.get("district")) and placed:        # the lookup service is unreachable: use the district of the nearest clinic or pharmacy
+            near = min(placed, key=lambda c: metres(lat, lng, c.latitude, c.longitude))
+            place = {"district": near.district, "city": near.city, "country": near.country} if near.district else None
+        detected = bool(place and place.get("district"))
+    if not (place and place.get("district")):                       # no position (or none worked out): the busiest district
+        counts = {}
+        for c in listed:
+            if c.district:
+                counts.setdefault((_norm(c.district), _norm(c.country)), []).append(c)
+        best = max(counts.values(), key=len) if counts else None
+        place = {"district": best[0].district, "city": best[0].city, "country": best[0].country} if best else {"district": None, "city": None, "country": None}
+        detected = False
+    district, country = place.get("district"), place.get("country")
+    here = [c for c in placed if _in_district(c, district, country)]
+    return {"district": district, "city": place.get("city"), "country": country, "detected": detected,
+            "boundary": geo.district_boundary(district, country) if district else None,
+            "clinics": [{"code": c.code, "name": c.name, "type": "pharmacy" if c.clinic_class == "P" else "clinic", "latitude": c.latitude, "longitude": c.longitude,
+                         "address": ", ".join(x for x in [c.address, c.city] if x)} for c in here]}
 
 
 @router.get("/clinics")
