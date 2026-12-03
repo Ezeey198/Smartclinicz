@@ -18,7 +18,7 @@ export default function LocationCapture({ onSaved, label = "clinic" }) {
 
   const detect = () => {
     setMsg(null); setFound(null);
-    if (!navigator.geolocation) return setMsg({ tone: "error", text: "This browser cannot detect your location. Open ClinicPro on a phone or in a browser that supports location." });
+    if (!navigator.geolocation) return setMsg({ tone: "error", text: "This browser cannot detect your location. Open MediCare on a phone or in a browser that supports location." });
     if (window.isSecureContext === false) return setMsg({ tone: "error", text: "Location only works on a secure (https) address. Open the website with https." });
     setBusy(true);
     navigator.geolocation.getCurrentPosition(
