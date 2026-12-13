@@ -1,5 +1,1 @@
-import PatientFile from "../../components/PatientFile";
-
-export default function PatientFiles() {
-  return <PatientFile />;
-}
+export { default } from "../admin/Wallet";

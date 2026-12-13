@@ -26,7 +26,9 @@ import PublicPage from "./PublicPage";
 import Account from "../shared/Account";
 
 // The pharmacy admin: the whole pharmacy, its sellers, its stock and its money.
+// The pharmacy admin can do everything a pharmacy seller can, so when one person holds both roles the admin's pages and dashboard are used and no lesser duplicates are added.
 export default {
+  covers: ["pharmacy_seller"],
   nav: [
     { to: "/app", label: "Dashboard", icon: "LayoutDashboard", end: true },
     { to: "/app/sell", label: "Sell", icon: "ShoppingCart", module: "sales" },
