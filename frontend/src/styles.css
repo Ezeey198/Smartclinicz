@@ -366,3 +366,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .dm-legend .you { background: #1a73e8; } .dm-legend .clinic { background: var(--lagoon-d); } .dm-legend .pharmacy { background: var(--coral); }
 .dm-credit { position: absolute; right: 6px; bottom: 4px; z-index: 5; font-size: 11px; background: rgba(255, 255, 255, .85); padding: 1px 6px; border-radius: 6px; color: #333; text-decoration: none; }
 @media (max-width: 820px) { .tiles-home .pub { height: auto; min-height: 100dvh; } .landing { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } .tiles { grid-template-rows: none; grid-auto-rows: 34vw; } .landing-loader { min-height: 60vh; } }
+
+/* ---------- a person with several roles: each role's dashboard, one under the other ---------- */
+.dash-stack > section + section { margin-top: 34px; padding-top: 6px; border-top: 1px solid var(--line); }
+.dash-role { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--lagoon-d); }

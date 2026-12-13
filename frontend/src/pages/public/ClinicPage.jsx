@@ -6,6 +6,7 @@ import api from "../../api";
 import { useAuth } from "../../auth";
 import { Empty, Modal, Pill, Spinner } from "../../components/ui";
 import { hasMap, initials, kindLabel, mapEmbed, mapLink, mediaUrl } from "./media";
+import { isClinicAdmin } from "../../access";
 
 export default function ClinicPage() {
   const { code } = useParams();
@@ -16,7 +17,7 @@ export default function ClinicPage() {
   useEffect(() => { setD(null); setMissing(false); api.get(`/public/clinics/${code}`).then((r) => setD(r.data)).catch(() => setMissing(true)); }, [code]);
   if (missing) return <div className="pub-wrap pub-section"><div className="panel"><Empty text="This page does not exist or is not public."><Link className="btn ghost" to="/clinics">See all clinics and pharmacies</Link></Empty></div></div>;
   if (!d) return <Spinner />;
-  const mine = user?.role === "admin" && user.clinic?.code === d.code;
+  const mine = isClinicAdmin(user) && user.clinic?.code === d.code;
   const cover = d.photos[0];
   return (
     <>

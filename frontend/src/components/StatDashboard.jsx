@@ -4,8 +4,10 @@ import { Link } from "react-router-dom";
 import api from "../api";
 import { useAuth } from "../auth";
 import { Empty, PageHead, Pill, Spinner, money } from "./ui";
+import { useRoleLink } from "./LinkMap";
 
 export default function StatDashboard({ intro, stats = [], list, listTitle, listKind = "appointments", links = [] }) {
+  const link = useRoleLink();
   const { user } = useAuth();
   const [d, setD] = useState(null);
   useEffect(() => { api.get("/clinic/dashboard").then((r) => setD(r.data)); }, []);
@@ -37,7 +39,7 @@ export default function StatDashboard({ intro, stats = [], list, listTitle, list
       {links.length > 0 && (
         <>
           <h3 className="section">Your work</h3>
-          <div className="quick">{links.filter(([, , , m]) => !m || user.modules?.[m]).map(([to, t, s]) => <Link key={to} to={to}>{t}<small>{s}</small></Link>)}</div>
+          <div className="quick">{links.filter(([, , , m]) => !m || user.modules?.[m]).map(([to, t, s]) => <Link key={to} to={link(to)}>{t}<small>{s}</small></Link>)}</div>
         </>
       )}
     </>

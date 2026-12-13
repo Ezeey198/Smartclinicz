@@ -125,7 +125,8 @@ def role_settings(admin: User = Depends(clinic_admin_only), db: Session = Depend
     """Default roles (always on) and the custom roles the admin can switch on (none defined yet), with how many people hold each."""
     c = admin.clinic
     on, cls = enabled_roles(c), c.clinic_class
-    people = lambda r: db.query(User).filter(User.clinic_id == c.id, User.role == r).count()
+    staff_all = db.query(User).filter(User.clinic_id == c.id).all()
+    people = lambda r: sum(1 for u in staff_all if r in role_list(u))        # everyone who holds the role, as their main role or one of their other roles
     row = lambda r, default: {"value": r, "label": label_for(r, cls), "description": desc_for(r, cls), "default": default,
                               "enabled": r in on, "people": people(r)}
     return {"defaults": [row(r, True) for r in DEFAULT_ROLES] if cls != "P" else [],
@@ -145,7 +146,7 @@ def save_role_settings(body: RolesIn, admin: User = Depends(clinic_admin_only), 
         raise HTTPException(400, f"{ROLE_LABELS.get(bad[0], bad[0])} is not an available custom role.")
     keep = [r for r in allowed if r in body.extra_roles]
     for r in allowed:
-        if r not in keep and db.query(User).filter(User.clinic_id == c.id, User.role == r).count():
+        if r not in keep and any(r in role_list(u) for u in db.query(User).filter(User.clinic_id == c.id)):
             raise HTTPException(400, f"{ROLE_LABELS[r]} still has staff. Change or delete those accounts before switching the role off.")
     before = extra_roles(c)
     c.extra_roles = json.dumps(keep)

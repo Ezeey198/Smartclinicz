@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { fmtLeft, ugx } from "./ui";
+import { isClinicAdmin } from "../access";
 
 // Counts down the clinic's remaining active time for everyone, and flips the app to "inactive" when it hits zero.
 export default function SubscriptionBanner() {
@@ -23,7 +24,7 @@ export default function SubscriptionBanner() {
   return (
     <div className={`sub-banner ${warn ? "warn" : ""}`}>
       <span><b>{sub.trial ? "Free trial" : "Subscription"}:</b> clinic is active for another <b>{fmtLeft(left)}</b>.</span>
-      {user.role === "admin" && <Link to="/app/subscription">{warn ? `Renew now (${ugx(sub.price)})` : "Manage subscription"}</Link>}
+      {isClinicAdmin(user) && <Link to="/app/subscription">{warn ? `Renew now (${ugx(sub.price)})` : "Manage subscription"}</Link>}
     </div>
   );
 }

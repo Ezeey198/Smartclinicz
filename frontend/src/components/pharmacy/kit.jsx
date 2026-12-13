@@ -17,4 +17,4 @@ export function useMsg() {
 }
 
 export const today = () => new Date().toISOString().slice(0, 10);
-export const isAdminUser = (user) => (user.roles || [user.role]).includes("admin");
+export { isClinicAdmin as isAdminUser } from "../../access";

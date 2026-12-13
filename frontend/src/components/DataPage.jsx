@@ -7,6 +7,7 @@ import { Empty, Notice, PageHead, Pill, Spinner, fmtDate, fmtDateTime, label, mo
 import DocumentModal from "./DocumentModal";
 import FormModal from "./FormModal";
 import { STAMPERS } from "../config/documents";
+import { canStampDoc, isClinicAdmin } from "../access";
 
 function cell(col, row) {
   if (col.render) return col.render(row);
@@ -81,10 +82,10 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
                 {columns.map((c) => <td key={c.key}>{cell(c, r)}</td>)}
                 <td className="row-actions">
                   {(rowActions?.(r, ctx) || []).filter(Boolean).map((a) => <button key={a.label} className={`btn sm ${a.tone || "ghost"}`} onClick={a.onClick}>{a.label}</button>)}
-                  {docBuilder && (user.role === "admin" || (STAMPERS[docBuilder(r).type] || []).includes(user.role)) && (
+                  {docBuilder && canStampDoc(user, STAMPERS[docBuilder(r).type] || []) && (
                     <button className="icon-btn" title="Print and stamp" onClick={() => setDoc(docBuilder(r))}><StampIcon size={16} /></button>)}
                   {fields && <button className="icon-btn" title={canWrite && !noEdit ? "Edit" : "View"} onClick={() => setEdit(r)}>{canWrite && !noEdit ? <Pencil size={16} /> : <Eye size={16} />}</button>}
-                  {user.role === "admin" && !readOnly && <button className="icon-btn danger" title="Delete"
+                  {isClinicAdmin(user) && !readOnly && <button className="icon-btn danger" title="Delete"
                     onClick={() => window.confirm(`Delete this ${single}?`) && api.delete(`/${module}/${r.id}`).then(load).catch((e) => setMsg({ tone: "error", text: errMsg(e) }))}><Trash2 size={16} /></button>}
                 </td>
               </tr>))}</tbody>

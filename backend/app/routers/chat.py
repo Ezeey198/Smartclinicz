@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import clinic_member
-from ..models import ChatMessage, User
+from ..models import role_list, ChatMessage, User
 from ..roles import label_for
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -23,7 +23,7 @@ def people(user=Depends(clinic_member), db: Session = Depends(get_db)):
     out = []
     for u in db.query(User).filter(User.clinic_id == user.clinic_id, User.id != user.id, User.is_active.is_(True)).order_by(User.full_name):
         unread = db.query(ChatMessage).filter(ChatMessage.sender_id == u.id, ChatMessage.recipient_id == user.id, ChatMessage.read_at.is_(None)).count()
-        out.append({"id": u.id, "full_name": u.full_name, "role_label": label_for(u.role, user.clinic.clinic_class), "avatar": u.avatar, "unread": unread})
+        out.append({"id": u.id, "full_name": u.full_name, "role_label": " + ".join(label_for(r, user.clinic.clinic_class) for r in role_list(u)), "avatar": u.avatar, "unread": unread})
     return out
 
 

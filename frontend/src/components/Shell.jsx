@@ -4,6 +4,8 @@ import * as Icons from "lucide-react";
 import api from "../api";
 import { useAuth } from "../auth";
 import { REGISTRY } from "../roles/registry";
+import { mergeRoles } from "../roles/merge";
+import DashboardStack from "./DashboardStack";
 import expiredAdmin from "../roles/admin/expired";
 import Inactive from "./Inactive";
 import SubscriptionBanner from "./SubscriptionBanner";
@@ -48,29 +50,34 @@ export default function Shell() {
 
   if (expired && !user.is_superadmin && !isAdmin) return <Inactive />;
   const keyOf = (r) => (user.clinic?.clinic_class === "P" && r === "admin" ? "pharmacy_admin" : r);
-  const cfgs = expired ? [expiredAdmin] : user.is_superadmin ? [REGISTRY.superadmin] : roles.map((r) => REGISTRY[keyOf(r)]).filter(Boolean);
+  const labelOf = (r) => user.role_labels?.[r] || r.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
+  // Every role the person holds, main role first; each brings its own pages and sidebar.
+  const entries = expired ? [{ role: "admin", label: "Admin", ...expiredAdmin }] : user.is_superadmin ? [{ role: "superadmin", label: "Superadmin", ...REGISTRY.superadmin }]
+    : roles.map((r) => (REGISTRY[keyOf(r)] ? { role: r, label: labelOf(r), ...REGISTRY[keyOf(r)] } : null)).filter(Boolean);
   const base = user.is_superadmin ? "/super" : "/app";
-  if (cfgs.length === 0) return (
+  if (entries.length === 0) return (
     <div className="link-page"><div className="link-card">
-      <div className="brand dark">MediCare</div>
+      <div className="brand dark">ClinicPro</div>
       <h2>This website is out of date</h2>
       <p>The server knows your role ("{user.role}") but this copy of the website does not. The website needs to be redeployed from the latest files.</p>
       <button className="btn primary" onClick={() => { logout(); nav("/"); }}>Sign out</button>
     </div></div>
   );
-  // The sidebar is every role's sidebar put together (each page once, the first role's page winning), plus Chat for everyone in a clinic.
-  const seen = new Set();
-  const items = [...cfgs.flatMap((c) => c.nav), ...(user.is_superadmin ? [] : [{ to: "/app/chat", label: "Chat", icon: "MessagesSquare" }])]
-    .filter((i) => i.label !== "My account" && !seen.has(i.to) && seen.add(i.to))
+  // The sidebar and pages are every role's put together, so a person with several roles can do everything each of them can (see roles/merge.js),
+  // plus Chat for everyone in a clinic.
+  const merged = mergeRoles(entries, base);
+  const items = [...merged.nav, ...(user.is_superadmin ? [] : [{ to: "/app/chat", label: "Chat", icon: "MessagesSquare" }])]
+    .filter((i, n, all) => i.label !== "My account" && all.findIndex((x) => x.to === i.to) === n)
     .filter((i) => !i.module || user.modules?.[i.module]);
-  const seenRoutes = new Set();
+  const index = merged.dashboards.length === 0 ? [] : [{ index: true, element: <DashboardStack parts={merged.dashboards} /> }];
   const common = [{ path: "profile", element: <Profile /> }, { path: "notifications", element: <Notifications /> }, ...(user.is_superadmin ? [] : [{ path: "chat", element: <Chat /> }, { path: "ai", element: <AiAssistant /> }])];
-  const routes = [...cfgs.flatMap((c) => c.routes), ...common].filter((r) => { const k = r.index ? "#index" : r.path; return !seenRoutes.has(k) && seenRoutes.add(k); });
+  const taken = new Set(merged.routes.map((r) => r.path));
+  const routes = [...index, ...merged.routes, ...common.filter((r) => !taken.has(r.path))];
 
   return (
     <div className="shell">
       <aside className={`side ${open ? "open" : ""}`}>
-        <div className="brand"><Logo />MediCare</div>
+        <div className="brand"><Logo />ClinicPro</div>
         <div className="side-clinic">
           {user.clinic ? (<><div className="cname">{user.clinic.name}</div><Band code={user.clinic.code} cls={user.clinic.clinic_class} /></>) : <div className="cname">System administration</div>}
           {wallet != null && <NavLink to="/app/wallet" className="wallet-chip"><Icons.Wallet size={15} />Wallet <b>{ugx(wallet)}</b></NavLink>}

@@ -8,6 +8,7 @@ import DocumentModal from "./DocumentModal";
 import DoctorCaseModal from "./cases/DoctorCaseModal";
 import { Empty, Notice, PageHead, Pill, Spinner, fmtDate } from "./ui";
 import { STAGE_LABEL } from "./cases/meta";
+import { canStampDoc } from "../access";
 
 const SECTIONS = [
   ["visits", "Consultations", [["created_at", "Date", "d"], ["complaints", "Complaints"], ["diagnosis", "Diagnosis"], ["treatment_notes", "Treatment"], ["recorded_by", "By"]]],
@@ -50,8 +51,8 @@ export default function PatientFile() {
   return (
     <>
       <PageHead title="Patient files" sub="Search for a patient to see everything recorded about them.">
-        {file && (user.role === "admin" || STAMPERS.medical_record.includes(user.role)) && <button className="btn primary" onClick={() => setDoc(DOCS.medical_record(file))}><StampIcon size={16} />Print and stamp medical record</button>}
-        {file && (user.role === "admin" || STAMPERS.patient_summary.includes(user.role)) && <button className="btn ghost" onClick={() => setDoc(DOCS.patient_summary(file.patient))}><StampIcon size={16} />Summary</button>}
+        {file && canStampDoc(user, STAMPERS.medical_record) && <button className="btn primary" onClick={() => setDoc(DOCS.medical_record(file))}><StampIcon size={16} />Print and stamp medical record</button>}
+        {file && canStampDoc(user, STAMPERS.patient_summary) && <button className="btn ghost" onClick={() => setDoc(DOCS.patient_summary(file.patient))}><StampIcon size={16} />Summary</button>}
         {file && <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>}
       </PageHead>
       {err && <Notice tone="error">{err}</Notice>}

@@ -6,6 +6,7 @@ import { DOCS, STAMPERS } from "../../config/documents";
 import DocumentModal from "../DocumentModal";
 import { Pill, fmtStamp, label, ugx } from "../ui";
 import { EVENT_LABEL, STAGE_LABEL } from "./meta";
+import { canStampDoc } from "../../access";
 
 const Block = ({ title, children }) => <section className="case-block"><h4>{title}</h4>{children}</section>;
 const Text = ({ v }) => <p className="case-text">{v || <span className="sub">Nothing recorded yet.</span>}</p>;
@@ -14,7 +15,7 @@ export default function CaseDetail({ d }) {
   const { user } = useAuth();
   const [doc, setDoc] = useState(null);
   const { case: c, patient: p, totals: t } = d;
-  const canStamp = user.role === "admin" || STAMPERS.case_file.includes(user.role);
+  const canStamp = canStampDoc(user, STAMPERS.case_file);
   return (
     <div className="case">
       <div className="case-top">
