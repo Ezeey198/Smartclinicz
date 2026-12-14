@@ -70,7 +70,7 @@ class Settings:
     AIRTEL_COUNTRY = os.getenv("AIRTEL_COUNTRY", "UG")
     AIRTEL_CURRENCY = os.getenv("AIRTEL_CURRENCY", "UGX")
     DATABASE_URL = _db_url()
-    FRONTEND_URL = _env("FRONTEND_URL", "https://smartclinicz-s8pb.vercel.app").rstrip("/")
+    FRONTEND_URL = _env("FRONTEND_URL", "https://smartclinicz.vercel.app").rstrip("/")
     # Extra websites allowed to call this API, comma separated (the FRONTEND_URL is always allowed). "*" allows any site.
     CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
     CORS_ORIGIN_REGEX = _env("CORS_ORIGIN_REGEX", r"https://smartclinicz[a-z0-9-]*\.vercel\.app")   # e.g. https://.*\.vercel\.app to also allow preview deployments
