@@ -190,6 +190,27 @@ class LabOrder(Base):
     fee = Column(Float)                                   # the fee the lab technician or radiologist sets (can be zero)
     invoice_id = Column(Integer)
     requested_by = Column(String(150))
+    # the laboratory workflow: requested > accepted > collected > received > processing > resulted > verified > released (or rejected, then collected again)
+    stage = Column(String(20))
+    priority = Column(String(10), default="routine")      # routine | urgent
+    accepted_by = Column(String(150))
+    accepted_at = Column(DateTime)
+    specimen_no = Column(String(30))                      # the current specimen's identification number
+    rejected_reason = Column(String(300))
+    method = Column(String(200))                          # the procedure or equipment used
+    processing_notes = Column(Text)
+    processed_by = Column(String(150))
+    processed_at = Column(DateTime)
+    result_by = Column(String(150))
+    result_by_id = Column(Integer)
+    result_at = Column(DateTime)
+    result_version = Column(Integer, default=0)
+    critical = Column(Boolean, default=False)
+    verified_by = Column(String(150))
+    verified_at = Column(DateTime)
+    released_by = Column(String(150))
+    released_at = Column(DateTime)
+    report_no = Column(String(30))
     created_at = Column(DateTime, default=now)
 
 
@@ -463,6 +484,10 @@ class Encounter(Base):
     invoice_id = Column(Integer)
     visit_no = Column(Integer)                            # 1 for the first visit, 2 for the second, and so on
     consult_fee = Column(Float)                           # set by the doctor (can be zero) before the case moves on
+    examination = Column(Text)                            # physical examination findings
+    respiratory_rate = Column(String(20))                 # more vital signs
+    oxygen_saturation = Column(String(20))
+    height = Column(String(20))
     nurse_id = Column(Integer)
     nurse_name = Column(String(150))
     room = Column(String(40))
@@ -918,3 +943,278 @@ class PharmStockTakeLine(Base):
     counted_qty = Column(Float)
     counted_by = Column(String(150))
     applied = Column(Boolean, default=False)
+
+
+# ---------------------------------------------------------------- doctor module: the clinical record of a patient
+class MedicalHistory(Base):
+    """One per patient: previous illnesses, operations, allergies and so on. Every change is logged and who made it is kept."""
+    __tablename__ = "medical_histories"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    past_illnesses = Column(Text)
+    operations = Column(Text)
+    allergies = Column(Text)
+    chronic_conditions = Column(Text)
+    current_medicines = Column(Text)
+    family_history = Column(Text)
+    social_history = Column(Text)
+    updated_by = Column(String(150))
+    updated_at = Column(DateTime, default=now)
+
+
+class ClinicalNote(Base):
+    """A dated clinical note. Notes are never edited or deleted: a correction is a new note (an addendum)."""
+    __tablename__ = "clinical_notes"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    kind = Column(String(20), default="progress")         # progress | observation | decision | addendum
+    note = Column(Text)
+    created_by = Column(String(150))
+    created_by_id = Column(Integer)
+    created_at = Column(DateTime, default=now)
+
+
+class Diagnosis(Base):
+    __tablename__ = "diagnoses"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    description = Column(String(300))
+    code = Column(String(20))                             # diagnosis code, for example an ICD-10 code
+    kind = Column(String(12), default="preliminary")      # preliminary | confirmed
+    status = Column(String(14), default="active")         # active | resolved | ruled_out | entered_in_error  (a diagnosis is never deleted)
+    notes = Column(String(400))
+    created_by = Column(String(150))
+    updated_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+    updated_at = Column(DateTime)
+
+
+class TreatmentPlan(Base):
+    __tablename__ = "treatment_plans"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    diagnosis = Column(String(300))
+    plan = Column(Text)
+    procedures = Column(Text)
+    recommendations = Column(Text)
+    review_date = Column(String(20))
+    status = Column(String(12), default="active")         # active | completed | stopped
+    signed_by = Column(String(150))                       # a signed plan is locked; a change is a new plan
+    signed_at = Column(DateTime)
+    created_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+
+
+class Referral(Base):
+    __tablename__ = "referrals"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    ref_no = Column(String(20))
+    destination = Column(String(200))                     # the specialist or facility
+    specialty = Column(String(120))
+    reason = Column(Text)
+    urgency = Column(String(10), default="routine")       # routine | urgent | emergency
+    status = Column(String(12), default="sent")           # sent | seen | closed | cancelled
+    outcome = Column(Text)
+    created_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+    updated_by = Column(String(150))
+
+
+class FollowUp(Base):
+    __tablename__ = "follow_up_records"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    due_date = Column(String(20))
+    reason = Column(String(300))
+    status = Column(String(12), default="scheduled")      # scheduled | done | missed | cancelled
+    progress = Column(Text)                               # how the patient is recovering, written at the review
+    appointment_id = Column(Integer)
+    created_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+    updated_by = Column(String(150))
+
+
+class DischargeRecord(Base):
+    __tablename__ = "discharge_records"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    encounter_id = Column(Integer, index=True)
+    summary = Column(Text)
+    condition = Column(String(200))                       # the patient's condition at discharge
+    instructions = Column(Text)
+    follow_up = Column(String(300))
+    signed_by = Column(String(150))                       # once signed it is final: it can be corrected only by an addendum
+    signed_at = Column(DateTime)
+    created_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+
+
+# ---------------------------------------------------------------- laboratory module
+class Specimen(Base):
+    __tablename__ = "specimens"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    lab_order_id = Column(Integer, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    specimen_no = Column(String(30), index=True)
+    specimen_type = Column(String(60))                    # blood, urine, stool...
+    container = Column(String(80))
+    status = Column(String(12), default="collected")      # collected | received | rejected
+    identity_confirmed = Column(Boolean, default=False)
+    collected_by = Column(String(150))
+    collected_at = Column(DateTime)
+    received_by = Column(String(150))
+    received_at = Column(DateTime)
+    rejected_by = Column(String(150))
+    rejected_at = Column(DateTime)
+    rejection_reason = Column(String(300))
+    notes = Column(String(300))
+
+
+class SpecimenEvent(Base):
+    """Every step a specimen goes through, who did it and when."""
+    __tablename__ = "specimen_events"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    lab_order_id = Column(Integer, index=True)
+    specimen_id = Column(Integer, index=True)
+    kind = Column(String(24))
+    details = Column(String(400))
+    user_name = Column(String(150))
+    created_at = Column(DateTime, default=now)
+
+
+class LabResultLine(Base):
+    """One measured value of a test. A correction before verification adds a new version; the older ones are kept, marked superseded."""
+    __tablename__ = "lab_results"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    lab_order_id = Column(Integer, index=True)
+    version = Column(Integer, default=1)
+    parameter = Column(String(120))
+    value = Column(String(80))
+    unit = Column(String(40))
+    reference_range = Column(String(80))
+    flag = Column(String(10))                             # normal | low | high | critical
+    findings = Column(Text)                               # observations that apply to the whole test (stored on the first line)
+    superseded = Column(Boolean, default=False)
+    correction_reason = Column(String(300))
+    entered_by = Column(String(150))
+    entered_at = Column(DateTime, default=now)
+
+
+class LabVerification(Base):
+    __tablename__ = "lab_verifications"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    lab_order_id = Column(Integer, index=True)
+    result_version = Column(Integer)
+    action = Column(String(12))                           # verified | returned
+    comment = Column(String(300))
+    self_verified = Column(Boolean, default=False)        # verified by the same person who entered it (only when nobody else can)
+    verified_by = Column(String(150))
+    verified_at = Column(DateTime, default=now)
+
+
+class LabReport(Base):
+    """The final authorized report, saved exactly as it was released. It never changes."""
+    __tablename__ = "lab_reports"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    report_no = Column(String(30))
+    lab_order_id = Column(Integer, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    content = Column(Text)                                # JSON snapshot
+    released_by = Column(String(150))
+    released_at = Column(DateTime, default=now)
+
+
+class LabCritical(Base):
+    __tablename__ = "lab_criticals"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    lab_order_id = Column(Integer, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), index=True)
+    finding = Column(String(400))
+    doctor_id = Column(Integer)
+    doctor_name = Column(String(150))
+    found_by = Column(String(150))
+    found_at = Column(DateTime, default=now)
+    notified_via = Column(String(40))                     # system | phone | in person
+    notified_by = Column(String(150))
+    notified_at = Column(DateTime)
+    spoke_to = Column(String(150))
+    acknowledged_by = Column(String(150))
+    acknowledged_at = Column(DateTime)
+
+
+class LabQC(Base):
+    __tablename__ = "lab_quality_controls"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    qc_date = Column(String(20))
+    test = Column(String(120))
+    control = Column(String(120))                         # the control material or level
+    expected = Column(String(60))
+    observed = Column(String(60))
+    result = Column(String(8), default="pass")            # pass | fail
+    corrective_action = Column(Text)
+    done_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+
+
+class LabEquipment(Base):
+    __tablename__ = "lab_equipment"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    name = Column(String(150))
+    model = Column(String(120))
+    serial_no = Column(String(80))
+    location = Column(String(100))
+    condition = Column(String(14), default="working")     # working | needs_service | out_of_use
+    last_service = Column(String(20))
+    next_service = Column(String(20))
+    last_calibration = Column(String(20))
+    next_calibration = Column(String(20))
+    notes = Column(String(300))
+    created_at = Column(DateTime, default=now)
+
+
+class LabEquipmentLog(Base):
+    __tablename__ = "lab_equipment_logs"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    equipment_id = Column(Integer, index=True)
+    kind = Column(String(14))                             # service | calibration | fault | repair
+    log_date = Column(String(20))
+    details = Column(Text)
+    cost = Column(Float)
+    done_by = Column(String(150))
+    created_at = Column(DateTime, default=now)
+
+
+class LabIncident(Base):
+    __tablename__ = "lab_incidents"
+    id = Column(Integer, primary_key=True)
+    clinic_id = _cid()
+    incident_date = Column(String(20))
+    kind = Column(String(24))                             # error | accident | spill | needle_stick | equipment | other
+    description = Column(Text)
+    corrective_action = Column(Text)
+    status = Column(String(10), default="open")           # open | closed
+    reported_by = Column(String(150))
+    closed_by = Column(String(150))
+    created_at = Column(DateTime, default=now)

@@ -27,7 +27,7 @@ def ser(obj) -> dict:
     return out
 
 
-def make_router(module, model, fields, required=(), author=None, number=None, hook=None, noun=None, after_create=None, gate=None, after_update=None, before_delete=None):
+def make_router(module, model, fields, required=(), author=None, number=None, hook=None, noun=None, after_create=None, gate=None, after_update=None, before_delete=None, redact=None):
     noun = noun or module
     r = APIRouter(prefix=f"/{module}", tags=[module])
     read, write = module_guard(module), module_guard(module, write=True)
@@ -81,7 +81,7 @@ def make_router(module, model, fields, required=(), author=None, number=None, ho
                 inv = invs[d["invoice_id"]]
                 d["invoice_no"], d["payment_status"] = inv.invoice_no, inv.status
                 d["balance"] = (inv.amount or 0) - (inv.paid or 0)
-            res.append(d)
+            res.append(redact(user, d) if redact else d)
         return res
 
     def get_one(db, user, rid):
@@ -221,12 +221,49 @@ def _lab_progress(db, user, o, changes):
 
 
 _pay_lab = pay_gate({"in_progress", "completed"}, "test")
+LAB_STAFF = ("lab_technician", "radiologist", "admin")
 
 
 def _lab_gate(db, user, o, data):
+    """What may be changed on a lab request through the general record route.
+    - A released (completed) result is final: nobody can change it, the doctor and the admin included.
+    - Results, status and fee are the laboratory's: a doctor can ask for a test and write the reason, never enter or change a result.
+    - A laboratory test (not imaging) follows the laboratory workflow (accept, collect, receive, process, result, verify, release), so those fields are
+      changed there, where every step is recorded. Imaging requests keep the simple start / result / complete steps."""
+    staff = user.role in LAB_STAFF
+    lab = (o.department or "lab") == "lab"
+    if o.status == "completed":
+        raise HTTPException(400, "A released result is final and cannot be changed.")
+    if any(k in data for k in ("result", "status", "fee")):
+        if not staff:
+            raise HTTPException(403, "Only the laboratory can enter results or change the status of a test.")
+        if lab:
+            raise HTTPException(400, "Laboratory tests follow the laboratory workflow. Use the Lab queue to accept, collect, test, verify and release.")
+    if lab and (o.stage or "requested") != "requested" and any(k in data for k in ("test_name", "notes", "priority")):
+        raise HTTPException(400, "This request has already been accepted by the laboratory, so it can no longer be edited.")
     _pay_lab(db, user, o, data)
     if o.encounter_id and data.get("status") == "completed" and (data["fee"] if "fee" in data else o.fee) is None:
         raise HTTPException(400, "Enter the fee first (it can be 0) before completing the result.")
+
+
+def lab_redact(user, d):
+    """The doctor sees a laboratory result only once it has been verified and released. Until then it is the laboratory's working copy."""
+    if d.get("status") != "completed" and user.role not in LAB_STAFF:
+        d["result"] = None
+    return d
+
+
+_lab_charge = charger("lab", lambda o: o.test_name, "Lab test")
+
+
+def _lab_created(db, user, o, data):
+    """A new lab request always starts as requested, with no result. Only the laboratory can set a fee when it creates a walk-in test."""
+    o.status, o.stage, o.result = "requested", "requested", None
+    if user.role not in LAB_STAFF:
+        o.fee = None
+    if o.priority not in ("routine", "urgent"):
+        o.priority = "routine"
+    _lab_charge(db, user, o, data)
 
 
 def _product_delete(db, user, o):
@@ -283,9 +320,9 @@ routers = [
                  "complaints": "str", "diagnosis": "str", "treatment_notes": "str"},
                 required=["patient_id"], author="recorded_by", noun="consultation record"),
     make_router("lab", LabOrder,
-                {"patient_id": "int", "test_name": "str", "notes": "str", "result": "str", "status": "str", "fee": "float"},
+                {"patient_id": "int", "test_name": "str", "notes": "str", "priority": "str", "result": "str", "status": "str", "fee": "float"},
                 required=["patient_id", "test_name"], author="requested_by", noun="lab request",
-                after_create=charger("lab", lambda o: o.test_name, "Lab test"), gate=_lab_gate, after_update=_lab_progress),
+                after_create=_lab_created, gate=_lab_gate, after_update=_lab_progress, redact=lab_redact),
     make_router("pharmacy", Prescription,
                 {"patient_id": "int", "drug": "str", "dosage": "str", "duration": "str", "status": "str"},
                 required=["patient_id", "drug"], author="prescribed_by", noun="prescription",

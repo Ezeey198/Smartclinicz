@@ -4,7 +4,7 @@ from ..database import get_db
 from ..deps import clinic_member
 from ..models import Appointment, Encounter, ImagingOrder, LabOrder, Patient, Prescription, Visit
 from ..roles import PATIENT_FILE_ROLES, module_level
-from .records import ser
+from .records import lab_redact, ser
 
 router = APIRouter(prefix="/records", tags=["patient-file"])
 SECTIONS = {"visits": Visit, "appointments": Appointment, "lab": LabOrder, "pharmacy": Prescription, "imaging": ImagingOrder}
@@ -20,7 +20,7 @@ def patient_file(pid: int, user=Depends(clinic_member), db: Session = Depends(ge
     out = {"patient": ser(p)}
     for key, model in SECTIONS.items():
         if module_level(user.clinic.clinic_class, user.role, key):
-            out[key] = [ser(x) for x in db.query(model).filter(model.clinic_id == user.clinic_id, model.patient_id == pid)
+            out[key] = [(lab_redact(user, ser(x)) if key == "lab" else ser(x)) for x in db.query(model).filter(model.clinic_id == user.clinic_id, model.patient_id == pid)
                         .order_by(model.id.desc()).limit(200)]
     if module_level(user.clinic.clinic_class, user.role, "cases"):     # the patient's case files, newest first, so the latest one can be printed and stamped
         out["cases"] = [{"id": e.id, "case_no": e.case_no, "doctor_name": e.doctor_name, "stage": e.stage, "diagnosis": e.diagnosis,

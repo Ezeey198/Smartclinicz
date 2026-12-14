@@ -25,8 +25,8 @@ export default function CaseDetail({ d }) {
       </div>
 
       <Block title="Consultation">
-        <dl className="vitals">{[["Temp", c.temperature], ["BP", c.blood_pressure], ["Pulse", c.pulse], ["Weight", c.weight]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "-"}</dd></div>)}</dl>
-        <p className="sub">Complaints</p><Text v={c.complaints} /><p className="sub">Diagnosis</p><Text v={c.diagnosis} /><p className="sub">Treatment notes</p><Text v={c.treatment_notes} />
+        <dl className="vitals">{[["Temp", c.temperature], ["BP", c.blood_pressure], ["Pulse", c.pulse], ["Resp.", c.respiratory_rate], ["SpO₂", c.oxygen_saturation], ["Weight", c.weight], ["Height", c.height]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "-"}</dd></div>)}</dl>
+        <p className="sub">Complaints and history</p><Text v={c.complaints} /><p className="sub">Examination</p><Text v={c.examination} /><p className="sub">Diagnosis</p><Text v={c.diagnosis} /><p className="sub">Treatment notes</p><Text v={c.treatment_notes} />
       </Block>
 
       {d.labs.length > 0 && (

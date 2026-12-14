@@ -10,6 +10,10 @@ import Patients from "./Patients";
 import Appointments from "./Appointments";
 import Consultations from "./Consultations";
 import Laboratory from "./Laboratory";
+import LabQuality from "../lab_technician/LabQuality";
+import LabReports from "../lab_technician/LabReports";
+import ClinicalRecords from "../doctor/ClinicalRecords";
+import ClinicalReport from "../doctor/ClinicalReport";
 import Pharmacy from "./Pharmacy";
 import Stock from "./Stock";
 import Imaging from "./Imaging";
@@ -36,7 +40,11 @@ export default {
     { to: "/app/patients", label: "Patients", icon: "Users", module: "patients" },
     { to: "/app/appointments", label: "Appointments", icon: "CalendarDays", module: "appointments" },
     { to: "/app/consultations", label: "Consultations", icon: "Stethoscope", module: "visits" },
+    { to: "/app/clinical", label: "Clinical records", icon: "NotebookPen", module: "clinical" },
+    { to: "/app/clinical-report", label: "Clinical report", icon: "FileBarChart", module: "clinical" },
     { to: "/app/lab", label: "Laboratory", icon: "FlaskConical", module: "lab" },
+    { to: "/app/lab-quality", label: "Lab quality & equipment", icon: "ShieldCheck", module: "labwork" },
+    { to: "/app/lab-reports", label: "Lab reports", icon: "ClipboardList", module: "labwork" },
     { to: "/app/pharmacy", label: "Pharmacy", icon: "Pill", module: "pharmacy" },
     { to: "/app/stock", label: "Stock", icon: "Boxes", module: "inventory" },
     { to: "/app/sales", label: "Walk-in sales", icon: "ShoppingCart", module: "inventory" },
@@ -63,7 +71,7 @@ export default {
   ],
   routes: [{ path: "attendance", element: <Attendance /> }, { path: "sales", element: <Sales /> }, { path: "purchases", element: <Purchases /> }, { path: "returns", element: <Returns /> }, { path: "pharmacy-reports", element: <PharmReports /> }, 
     { index: true, element: <Dashboard /> }, { path: "cases", element: <Cases /> }, { path: "patients", element: <Patients /> }, { path: "appointments", element: <Appointments /> },
-    { path: "consultations", element: <Consultations /> }, { path: "lab", element: <Laboratory /> }, { path: "pharmacy", element: <Pharmacy /> },
+    { path: "consultations", element: <Consultations /> }, { path: "lab", element: <Laboratory /> }, { path: "lab-quality", element: <LabQuality /> }, { path: "lab-reports", element: <LabReports /> }, { path: "clinical", element: <ClinicalRecords /> }, { path: "clinical-report", element: <ClinicalReport /> }, { path: "pharmacy", element: <Pharmacy /> },
     { path: "stock", element: <Stock /> }, { path: "imaging", element: <Imaging /> }, { path: "billing", element: <Billing /> },
     { path: "expenses", element: <Expenses /> }, { path: "reports", element: <Reports /> }, { path: "leave", element: <Leave /> }, { path: "payroll", element: <Payroll /> }, { path: "prices", element: <Prices /> },
     { path: "activity", element: <Activity /> }, { path: "subscription", element: <Subscription /> }, { path: "stamp", element: <ClinicStamp /> }, { path: "public", element: <PublicPage /> },

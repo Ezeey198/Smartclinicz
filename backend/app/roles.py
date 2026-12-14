@@ -37,15 +37,15 @@ def enabled_roles(clinic):
         return PHARMACY_ROLES
     return DEFAULT_ROLES + extra_roles(clinic)
 _B = ["patients", "appointments", "visits", "lab", "pharmacy", "inventory", "billing", "prices", "accounts"]
-CLASS_MODULES = {"B": _B + ["cases"], "A": _B + ["imaging", "hr", "payroll"]}
+CLASS_MODULES = {"B": _B + ["cases", "clinical", "labwork"], "A": _B + ["imaging", "hr", "payroll", "clinical", "labwork"]}
 CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "customers", "prescriptions", "returns", "stocktake", "registers", "finance"]
 CLASS_NAMES = {"A": "Clinic", "B": "Clinic", "P": "Pharmacy"}   # shown to people; the clinic class itself is internal
 
 ROLE_DESC = {
     "admin": "Full control of the clinic: staff, prices, wallet, subscription and every module.",
-    "doctor": "Receives or confirms the patient, consults, sets the consultation fee, sends to the lab or prescribes, and assigns nurses and beds.",
+    "doctor": "Examines and diagnoses patients, keeps their medical history, notes and treatment plans, requests lab tests and imaging, reads verified results and acknowledges critical ones, prescribes, refers, schedules follow-ups, discharges, and assigns nurses and beds.",
     "nurse": "Cares for the patients the doctor assigns to them: vital signs, room and bed.",
-    "lab_technician": "Tests patients sent by the doctor, sets the lab fee, records results, and keeps the laboratory stock.",
+    "lab_technician": "Accepts lab requests, collects, labels and receives specimens (rejecting unsuitable ones), performs tests, enters and verifies results, releases reports to the doctor, raises critical results, keeps quality control, equipment and incident records, and manages reagents and supplies.",
     "pharmacist": "Receives prescriptions, dispenses and sells medicines, does the billing, and manages pharmacy stock.",
     "receptionist": "Receives the patient, records or finds the patient file, and assigns the patient to an available doctor.",
     "accountant": "Receives the bill from the pharmacist, reviews payments, stamps and prints the final documents.",
@@ -86,6 +86,8 @@ MODULE_ACCESS = {
     "prices": {"write": ["accountant"], "read": ["receptionist", "doctor", "nurse", "lab_technician", "radiologist", "pharmacist"]},
     "payroll": {"write": [], "read": ["accountant"]},    # salaries: clinic admin pays, accountant can view 
     "cases": {"write": ["doctor", "pharmacist", "receptionist", "accountant"], "read": ["nurse", "lab_technician", "radiologist"]},   # the patient journey
+    "clinical": {"write": ["doctor"], "read": ["nurse"]},                       # medical history, notes, diagnoses, treatment plans, referrals, follow-ups, discharge
+    "labwork": {"write": ["lab_technician", "radiologist"], "read": ["doctor", "nurse"]},       # specimens, verification, quality control, equipment, incidents, lab reports
     # pharmacies (class P)
     "products": {"write": [], "read": ["pharmacy_seller"]},
     "suppliers": {"write": [], "read": []},

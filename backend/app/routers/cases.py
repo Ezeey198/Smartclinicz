@@ -16,7 +16,7 @@ from ..deps import module_guard
 from ..models import CaseCharge, CaseEvent, Encounter, InventoryItem, Invoice, LabOrder, Patient, Payment, Prescription, User
 from ..pricing import price_for, raise_invoice
 from ..roles import ROLE_LABELS
-from .records import ser
+from .records import lab_redact, ser
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 read, write = module_guard("cases"), module_guard("cases", write=True)
@@ -80,14 +80,14 @@ def _totals(charges, inv):
     return {**t, "total": total, "paid": paid, "balance": total - paid}
 
 
-def _detail(db, enc):
+def _detail(db, enc, viewer):
     inv = db.get(Invoice, enc.invoice_id) if enc.invoice_id else None
     charges = db.query(CaseCharge).filter(CaseCharge.encounter_id == enc.id).order_by(CaseCharge.id).all()
     pays = db.query(Payment).filter(Payment.invoice_id == inv.id).order_by(Payment.id).all() if inv else []
     return {
         "case": {k: v for k, v in ser(enc).items() if k != "final_doc"}, "patient": ser(db.get(Patient, enc.patient_id)),
         "charges": [ser(c) for c in charges],
-        "labs": [ser(x) for x in db.query(LabOrder).filter(LabOrder.encounter_id == enc.id).order_by(LabOrder.id)],
+        "labs": [lab_redact(viewer, ser(x)) for x in db.query(LabOrder).filter(LabOrder.encounter_id == enc.id).order_by(LabOrder.id)],
         "prescriptions": [ser(x) for x in db.query(Prescription).filter(Prescription.encounter_id == enc.id).order_by(Prescription.id)],
         "events": [{**ser(e), "role_label": ROLE_LABELS.get(e.role, e.role)} for e in db.query(CaseEvent).filter(CaseEvent.encounter_id == enc.id).order_by(CaseEvent.id)],
         "invoice": ser(inv) | {"patient_name": db.get(Patient, enc.patient_id).full_name} if inv else None,
@@ -143,7 +143,7 @@ def get_case(cid: int, user=Depends(read), db: Session = Depends(get_db)):
     enc = _get(db, user, cid)
     if _sync_lab(db, enc):
         db.commit()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class OpenIn(BaseModel):
@@ -225,7 +225,7 @@ def register_patient(body: OpenIn, user=Depends(write), db: Session = Depends(ge
     db.commit()
     _invite_if_needed(db, user, patient)
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 @router.post("/{cid}/confirm")
@@ -241,7 +241,7 @@ def confirm_patient(cid: int, user=Depends(write), db: Session = Depends(get_db)
     flow.tell_patient(db, enc, "The doctor is ready for you", "Please go in for your consultation.")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class NurseIn(BaseModel):
@@ -273,7 +273,7 @@ def assign_nurse(cid: int, body: NurseIn, user=Depends(write), db: Session = Dep
     flow.tell_patient(db, enc, "A nurse was assigned to you", ("You are in " + where + ". ") if where else "A nurse will look after you.")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class CallIn(BaseModel):
@@ -291,7 +291,7 @@ def call_patient(cid: int, body: CallIn, user=Depends(write), db: Session = Depe
     flow.tell_patient(db, enc, "The pharmacy is calling you", msg[:300])
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 @router.post("/open", status_code=201)
@@ -306,7 +306,7 @@ def open_case(body: OpenIn, user=Depends(write), db: Session = Depends(get_db)):
     db.commit()
     _invite_if_needed(db, user, patient)
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class ConsultIn(BaseModel):
@@ -317,6 +317,10 @@ class ConsultIn(BaseModel):
     blood_pressure: str | None = None
     pulse: str | None = None
     weight: str | None = None
+    examination: str | None = None              # physical examination findings
+    respiratory_rate: str | None = None
+    oxygen_saturation: str | None = None
+    height: str | None = None
     consultation_fee: float | None = Field(default=None, ge=0)     # the doctor must set it before sending the patient on; it can be 0
 
 
@@ -344,12 +348,13 @@ def save_consultation(cid: int, body: ConsultIn, user=Depends(write), db: Sessio
         _event(db, enc, user, "consultation_saved", "Updated: " + ", ".join(changed))
         log(db, user, "cases", "updated", f"{user.full_name} saved consultation notes ({enc.case_no})", {"case": enc.case_no, "updated": changed})
     db.commit()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class LabItem(BaseModel):
     test_name: str = Field(min_length=1)
-    notes: str | None = None
+    notes: str | None = None                    # the reason for the investigation
+    priority: Literal["routine", "urgent"] = "routine"
 
 
 class LabIn(BaseModel):
@@ -369,7 +374,7 @@ def send_to_lab(cid: int, body: LabIn, user=Depends(write), db: Session = Depend
     names = []
     for t in body.tests:
         lab = LabOrder(clinic_id=enc.clinic_id, patient_id=enc.patient_id, test_name=t.test_name.strip(), notes=t.notes, status="requested",
-                       requested_by=user.full_name, encounter_id=enc.id, department=dept)
+                       requested_by=user.full_name, encounter_id=enc.id, department=dept, stage="requested", priority=t.priority)
         db.add(lab)
         db.flush()
         # the fee is set by the lab technician / radiologist when the result is entered, so the line starts at 0
@@ -383,7 +388,7 @@ def send_to_lab(cid: int, body: LabIn, user=Depends(write), db: Session = Depend
     flow.tell_patient(db, enc, "You are being sent for tests", f"Your doctor sent you to {place} for {', '.join(names)}.")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class RxItem(BaseModel):
@@ -419,7 +424,7 @@ def send_to_pharmacy(cid: int, body: PharmacyIn, user=Depends(write), db: Sessio
                       "The doctor approved your results and sent your prescription to the pharmacy." if came_from_lab else "Please go to the pharmacy.")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class Line(BaseModel):
@@ -463,7 +468,7 @@ def dispense(cid: int, body: DispenseIn, user=Depends(write), db: Session = Depe
     _event(db, enc, user, "dispensed", "; ".join(notes))
     log(db, user, "pharmacy", "dispensed", f"{user.full_name} dispensed drugs for case {enc.case_no}", {"case": enc.case_no, "dispensed": notes})   # the clinic admin sees every dispensing in the activity feed
     db.commit()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class QueryIn(BaseModel):
@@ -486,7 +491,7 @@ def query_rx(cid: int, rid: int, body: QueryIn, user=Depends(write), db: Session
     flow.tell_roles(db, enc, ["admin"], "Prescription queried", f"{rx.drug} on case {enc.case_no}: {rx.query_note}", link="/app/cases")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class ReplyIn(BaseModel):
@@ -518,7 +523,7 @@ def reply_rx(cid: int, rid: int, body: ReplyIn, user=Depends(write), db: Session
     flow.tell_roles(db, enc, ["pharmacist"], "The doctor answered", f"Case {enc.case_no}, {rx.drug}: {rx.query_reply}", link="/app/cases")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 @router.post("/{cid}/prescriptions/{rid}/cancel")
@@ -533,7 +538,7 @@ def cancel_rx(cid: int, rid: int, user=Depends(write), db: Session = Depends(get
     _event(db, enc, user, "prescription_cancelled", f"{rx.drug} not supplied")
     log(db, user, "pharmacy", "cancelled", f"{user.full_name} did not supply {rx.drug} (case {enc.case_no})", {"case": enc.case_no})
     db.commit()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 class ChargeIn(BaseModel):
@@ -551,7 +556,7 @@ def add_charge(cid: int, body: ChargeIn, user=Depends(write), db: Session = Depe
     _charge(db, enc, user, "drug", body.description.strip(), body.quantity, body.unit_price)
     _event(db, enc, user, "charge_added", f"{body.description} x{body.quantity:g} at UGX {body.unit_price:,.0f}")
     db.commit()
-    return _detail(db, enc)
+    return _detail(db, enc, user)
 
 
 @router.post("/{cid}/bill")
@@ -581,4 +586,4 @@ def make_bill(cid: int, user=Depends(write), db: Session = Depends(get_db)):
         flow.tell_patient(db, enc, "Your files are complete", "There is nothing to pay.")
     db.commit()
     flush_sms()
-    return _detail(db, enc)
+    return _detail(db, enc, user)

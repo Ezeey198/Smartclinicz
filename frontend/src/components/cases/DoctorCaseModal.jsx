@@ -1,12 +1,15 @@
 // The doctor's workspace for one case: consultation notes, then send the patient to the lab and/or the pharmacy.
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../../api";
+import { useNavigate } from "react-router-dom";
 import { Input, Modal, Notice, Pill, Spinner } from "../ui";
+import { StagePill } from "../lab/LabResultView";
 import CaseDetail from "./CaseDetail";
 
-const FIELDS = ["temperature", "blood_pressure", "pulse", "weight", "complaints", "diagnosis", "treatment_notes"];
+const FIELDS = ["temperature", "blood_pressure", "pulse", "weight", "respiratory_rate", "oxygen_saturation", "height", "complaints", "examination", "diagnosis", "treatment_notes"];
 
 export default function DoctorCaseModal({ caseId, onClose }) {
+  const go = useNavigate();
   const [d, setD] = useState(null);
   const [n, setN] = useState({});
   const [tests, setTests] = useState([{ test_name: "", notes: "" }]);
@@ -71,7 +74,7 @@ export default function DoctorCaseModal({ caseId, onClose }) {
         <div className="panel pad results" style={{ marginBottom: 16 }}>
           <h3 style={{ marginBottom: 10 }}>Lab results {d.labs.every((l) => l.status === "completed") ? <Pill tone="green">All ready</Pill> : <Pill tone="amber">Some still waiting</Pill>}</h3>
           <table className="table"><thead><tr><th>Test</th><th>Result</th><th>Status</th></tr></thead>
-            <tbody>{d.labs.map((l) => <tr key={l.id}><td><b>{l.test_name}</b></td><td>{l.result || <span className="sub">Not entered yet</span>}</td><td><Pill value={l.status} /></td></tr>)}</tbody></table>
+            <tbody>{d.labs.map((l) => <tr key={l.id}><td><b>{l.test_name}</b>{l.priority === "urgent" && <> <Pill tone="coral">Urgent</Pill></>}</td><td style={{ whiteSpace: "pre-wrap" }}>{l.status === "completed" || l.result ? l.result : <span className="sub">Not entered yet</span>}{l.critical && <div><Pill tone="coral">Critical result</Pill></div>}</td><td>{l.status === "completed" ? <Pill value="completed" /> : <StagePill stage={l.stage || (l.status === "in_progress" ? "processing" : "requested")} />}</td></tr>)}</tbody></table>
           {mine && <p className="hint" style={{ marginBottom: 0 }}>Use these results to prescribe below, or send the patient to the pharmacy.</p>}
         </div>
       )}
@@ -80,12 +83,13 @@ export default function DoctorCaseModal({ caseId, onClose }) {
         <div className="panel pad" style={{ marginBottom: 16 }}>
           <h3 style={{ marginBottom: 10 }}>Consultation</h3>
           <div className="grid2">
-            {[["temperature", "Temperature (°C)"], ["blood_pressure", "Blood pressure"], ["pulse", "Pulse (bpm)"], ["weight", "Weight (kg)"]].map(([k, l]) => <Input key={k} label={l} value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} />)}
+            {[["temperature", "Temperature (°C)"], ["blood_pressure", "Blood pressure"], ["pulse", "Pulse (bpm)"], ["respiratory_rate", "Respiratory rate (/min)"], ["oxygen_saturation", "Oxygen saturation (%)"], ["weight", "Weight (kg)"], ["height", "Height (cm)"]].map(([k, l]) => <Input key={k} label={l} value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} />)}
             <Input full label="Consultation fee (UGX). Required, and it can be 0" type="number" min="0" step="any" value={n.consultation_fee} onChange={(e) => setN({ ...n, consultation_fee: e.target.value })} hint="The patient cannot be sent on until the fee is entered." />
-            {[["complaints", "Presenting complaints"], ["diagnosis", "Diagnosis"], ["treatment_notes", "Treatment notes"]].map(([k, l]) => (
+            {[["complaints", "Presenting complaints and history"], ["examination", "Physical examination findings"], ["diagnosis", "Diagnosis"], ["treatment_notes", "Treatment notes"]].map(([k, l]) => (
               <Input key={k} full label={l}><textarea className="input" rows={2} value={n[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} /></Input>))}
           </div>
-          <button className="btn ghost" disabled={busy} onClick={() => run(save, "Consultation notes saved.")}>Save notes</button>
+          <div className="row" style={{ gap: 8 }}><button className="btn ghost" disabled={busy} onClick={() => run(save, "Consultation notes saved.")}>Save notes</button>
+            <button className="btn ghost" onClick={() => go(`/app/clinical?patient=${d.case.patient_id}&case=${caseId}`)}>Open the clinical record</button></div>
         </div>
       )}
 
@@ -99,6 +103,8 @@ export default function DoctorCaseModal({ caseId, onClose }) {
               <div className="line" key={i}>
                 <input className="input" list="labnames" placeholder="Test, e.g. Malaria test" value={t.test_name} onChange={(e) => upd(tests, setTests, i, "test_name", e.target.value)} />
                 <span className="sub">{priceOf("lab", t.test_name) != null ? `UGX ${Number(priceOf("lab", t.test_name)).toLocaleString()}` : ""}</span>
+                <input className="input" placeholder="Reason for the test" value={t.notes} onChange={(e) => upd(tests, setTests, i, "notes", e.target.value)} />
+                <select className="input" style={{ maxWidth: 110 }} value={t.priority || "routine"} onChange={(e) => upd(tests, setTests, i, "priority", e.target.value)}><option value="routine">Routine</option><option value="urgent">Urgent</option></select>
               </div>))}
             <div className="row"><button className="btn ghost sm" onClick={() => setTests([...tests, { test_name: "", notes: "" }])}>+ Add test</button>
               <button className="btn primary" disabled={busy || !feeSet || !tests.some((t) => t.test_name.trim())}
