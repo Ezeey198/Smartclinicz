@@ -106,7 +106,7 @@ def me(p: Patient = Depends(current_patient), db: Session = Depends(get_db)):
     steps = []
     if e:
         steps = [{"at": ev.created_at.isoformat(), "step": flow.STEP_TEXT[ev.kind]} for ev in db.query(CaseEvent).filter(CaseEvent.encounter_id == e.id).order_by(CaseEvent.id) if ev.kind in flow.STEP_TEXT]
-    return {"patient": {"full_name": p.full_name, "patient_no": p.patient_no}, "clinic": {"name": c.name, "phone": c.phone},
+    return {"patient": {"full_name": p.full_name, "patient_no": p.patient_no}, "clinic": {"name": c.name, "phone": c.phone, "badge": c.badge},
             "visit": e and {"case_no": e.case_no, "visit_no": e.visit_no, "stage": e.stage, "stage_label": STAGE_LABEL.get(e.stage, e.stage), "room": e.room, "bed": e.bed},
             "steps": steps, "document_ready": bool(e and e.final_doc), "document_saved": bool(e and e.doc_saved_at),
             "session_ends_at": p.portal_session_until.isoformat() + "Z" if p.portal_session_until else None, "unread": unread}

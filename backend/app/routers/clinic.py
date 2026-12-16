@@ -27,6 +27,7 @@ LOCATION_FIELDS = ["address", "city", "district", "country"]       # never typed
 def _clinic(c):
     d = {k: getattr(c, k) for k in ["id", "code", "clinic_class", "status", "latitude", "longitude"] + PROFILE_FIELDS + LOCATION_FIELDS}
     d["location_set"] = c.latitude is not None and c.longitude is not None
+    d["badge"] = c.badge
     d["approved_at"] = c.approved_at.isoformat() if c.approved_at else None
     return d
 
@@ -58,6 +59,32 @@ def update_profile(payload: dict = Body(...), user: User = Depends(clinic_admin_
     log(db, user, "settings", "updated", f"{user.full_name} updated the clinic profile", {k: payload[k] for k in PROFILE_FIELDS if k in payload})
     db.commit()
     return _clinic(c)
+
+
+BADGE_TYPES = ("data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,")
+BADGE_MAX = 300_000                                         # characters; the website shrinks the picture to about 256 pixels first, so this is generous
+
+
+@router.put("/badge")
+def set_badge(payload: dict = Body(...), user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    """The clinic's badge (logo). It replaces the ClinicPro name and icon at the top left of every account of this clinic or pharmacy."""
+    img = payload.get("image") or ""
+    if not isinstance(img, str) or not img.startswith(BADGE_TYPES):
+        raise HTTPException(422, "Choose a PNG, JPG or WebP picture for the badge.")
+    if len(img) > BADGE_MAX:
+        raise HTTPException(413, "That picture is too large. Choose a smaller one.")
+    user.clinic.badge = img
+    log(db, user, "settings", "updated", f"{user.full_name} changed the {'pharmacy' if user.clinic.clinic_class == 'P' else 'clinic'} badge")
+    db.commit()
+    return {"badge": user.clinic.badge}
+
+
+@router.delete("/badge")
+def remove_badge(user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    user.clinic.badge = None
+    log(db, user, "settings", "updated", f"{user.full_name} removed the badge")
+    db.commit()
+    return {"badge": None}
 
 
 def _detected(payload):

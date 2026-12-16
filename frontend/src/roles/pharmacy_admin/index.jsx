@@ -21,6 +21,7 @@ import Activity from "./Activity";
 import Subscription from "./Subscription";
 import Stamp from "./Stamp";
 import Settings from "./Settings";
+import QrPage from "../shared/QrPage";
 import Wallet from "./Wallet";
 import PublicPage from "./PublicPage";
 import Account from "../shared/Account";
@@ -53,6 +54,7 @@ export default {
     { to: "/app/subscription", label: "Subscription", icon: "BadgeCheck" },
     { to: "/app/public", label: "Public page", icon: "Globe" },
     { to: "/app/stamp", label: "Pharmacy stamp", icon: "Stamp" },
+    { to: "/app/qr", label: "QR code", icon: "QrCode" },
     { to: "/app/settings", label: "Pharmacy settings", icon: "Settings" },
     { to: "/app/wallet", label: "Wallet", icon: "Wallet" },
     { to: "/app/account", label: "My account", icon: "CircleUser" },
@@ -62,6 +64,6 @@ export default {
     { path: "categories", element: <Categories /> }, { path: "expiry", element: <Expiry /> }, { path: "stock-control", element: <StockControl /> }, { path: "stock-count", element: <StockCount /> },
     { path: "customers", element: <Customers /> }, { path: "prescriptions", element: <Prescriptions /> }, { path: "returns", element: <Returns /> }, { path: "records", element: <Records /> }, { path: "finance", element: <Finance /> }, { path: "registers", element: <Registers /> }, { path: "suppliers", element: <Suppliers /> }, { path: "purchases", element: <Purchases /> }, { path: "reports", element: <Reports /> },
     { path: "expenses", element: <Expenses /> }, { path: "activity", element: <Activity /> }, { path: "staff", element: <Staff /> }, { path: "subscription", element: <Subscription /> },
-    { path: "stamp", element: <Stamp /> }, { path: "public", element: <PublicPage /> }, { path: "settings", element: <Settings /> }, { path: "wallet", element: <Wallet /> }, { path: "account", element: <Account /> },
+    { path: "stamp", element: <Stamp /> }, { path: "qr", element: <QrPage /> }, { path: "public", element: <PublicPage /> }, { path: "settings", element: <Settings /> }, { path: "wallet", element: <Wallet /> }, { path: "account", element: <Account /> },
   ],
 };

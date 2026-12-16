@@ -6,6 +6,7 @@ import { Notice, Pill, Spinner, fmtStamp } from "../../components/ui";
 import { store } from "../../storage";
 import PatientDocument from "./PatientDocument";
 import portal, { PATIENT_TOKEN } from "./portalApi";
+import { Badge } from "../../components/ClinicBrand";
 
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
@@ -44,8 +45,8 @@ export default function PatientHome() {
   return (
     <div className="patient-page">
       <header className="patient-head no-print">
-        <div><b>{me.clinic.name}</b><div className="sub">{me.patient.full_name} · {me.patient.patient_no}</div></div>
-        <button className="btn ghost sm" onClick={leave}><LogOut size={15} />Sign out</button>
+        <div className="row" style={{ gap: 10, alignItems: "center" }}><Badge clinic={me.clinic} size={38} /><div><b>{me.clinic.name}</b><div className="sub">{me.patient.full_name} · {me.patient.patient_no}</div></div></div>
+        <button className="logout-btn" onClick={leave}><LogOut size={16} /><span>Log out</span></button>
       </header>
       <div className="patient-body">
         {left !== null && <div className="no-print"><Notice tone="error">You saved your document. This page closes in <b>{mmss(left)}</b>. After that you can no longer sign in until your next visit.</Notice></div>}

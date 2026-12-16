@@ -46,6 +46,7 @@ export default function DocumentModal({ doc, onClose }) {
 
           <div className="doc-sheet print-area">
             <header className="doc-head">
+              {clinic.badge && <img className="doc-badge" src={clinic.badge} alt="" />}
               <h2>{clinic.name}</h2>
               <p>{[clinic.address, clinic.city, clinic.country].filter(Boolean).join(", ")}</p>
               <p>{[clinic.phone, clinic.email].filter(Boolean).join("  ·  ")}</p>

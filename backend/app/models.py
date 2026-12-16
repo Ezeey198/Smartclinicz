@@ -33,6 +33,7 @@ class Clinic(Base):
     active_until = Column(DateTime)            # subscription / trial end
     has_paid = Column(Boolean, default=False)  # False while still on the free trial
     wallet_balance = Column(Float, default=0)
+    badge = Column(Text)              # the clinic's badge (logo) as a small image data URL, set by the admin and shown top left of every account
     stamp_image = Column(Text)        # the clinic's digital stamp as a PNG data URL
     stamp_ink = Column(String(9))     # main ink colour of the stamp, used for the date line
     stamp_updated = Column(DateTime)

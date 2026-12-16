@@ -10,6 +10,7 @@ import Patients from "./Patients";
 import Appointments from "./Appointments";
 import Consultations from "./Consultations";
 import Laboratory from "./Laboratory";
+import QrPage from "../shared/QrPage";
 import LabQuality from "../lab_technician/LabQuality";
 import LabReports from "../lab_technician/LabReports";
 import ClinicalRecords from "../doctor/ClinicalRecords";
@@ -61,6 +62,7 @@ export default {
     { to: "/app/files", label: "Patient files", icon: "FolderOpen" },
     { to: "/app/activity", label: "Alerts", icon: "Bell", badge: "alerts" },
     { to: "/app/public", label: "Public page", icon: "Globe" },
+    { to: "/app/qr", label: "QR code", icon: "QrCode" },
     { to: "/app/stamp", label: "Clinic stamp", icon: "Stamp" },
     { to: "/app/subscription", label: "Subscription", icon: "BadgeCheck" },
     { to: "/app/staff", label: "Staff", icon: "UserCog" },
@@ -74,7 +76,7 @@ export default {
     { path: "consultations", element: <Consultations /> }, { path: "lab", element: <Laboratory /> }, { path: "lab-quality", element: <LabQuality /> }, { path: "lab-reports", element: <LabReports /> }, { path: "clinical", element: <ClinicalRecords /> }, { path: "clinical-report", element: <ClinicalReport /> }, { path: "pharmacy", element: <Pharmacy /> },
     { path: "stock", element: <Stock /> }, { path: "imaging", element: <Imaging /> }, { path: "billing", element: <Billing /> },
     { path: "expenses", element: <Expenses /> }, { path: "reports", element: <Reports /> }, { path: "leave", element: <Leave /> }, { path: "payroll", element: <Payroll /> }, { path: "prices", element: <Prices /> },
-    { path: "activity", element: <Activity /> }, { path: "subscription", element: <Subscription /> }, { path: "stamp", element: <ClinicStamp /> }, { path: "public", element: <PublicPage /> },
+    { path: "activity", element: <Activity /> }, { path: "subscription", element: <Subscription /> }, { path: "stamp", element: <ClinicStamp /> }, { path: "qr", element: <QrPage /> }, { path: "public", element: <PublicPage /> },
     { path: "files", element: <PatientFiles /> }, { path: "staff", element: <Staff /> }, { path: "settings", element: <ClinicSettings /> },
     { path: "wallet", element: <Wallet /> }, { path: "account", element: <Account /> },
   ],

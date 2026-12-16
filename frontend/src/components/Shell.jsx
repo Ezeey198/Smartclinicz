@@ -18,6 +18,7 @@ import Profile from "../roles/shared/Profile";
 import Notifications from "../roles/shared/Notifications";
 import Chat from "../roles/shared/Chat";
 import AiAssistant from "../roles/shared/AiAssistant";
+import ClinicBrand, { Badge } from "./ClinicBrand";
 import { Band, Notice, fmtStamp, ugx } from "./ui";
 
 const Logo = () => (
@@ -77,9 +78,9 @@ export default function Shell() {
   return (
     <div className="shell">
       <aside className={`side ${open ? "open" : ""}`}>
-        <div className="brand"><Logo />ClinicPro</div>
+        {user.clinic ? <ClinicBrand clinic={user.clinic} /> : <div className="brand"><Logo />ClinicPro</div>}
         <div className="side-clinic">
-          {user.clinic ? (<><div className="cname">{user.clinic.name}</div><Band code={user.clinic.code} cls={user.clinic.clinic_class} /></>) : <div className="cname">System administration</div>}
+          {user.clinic ? <Band code={user.clinic.code} cls={user.clinic.clinic_class} /> : <div className="cname">System administration</div>}
           {wallet != null && <NavLink to="/app/wallet" className="wallet-chip"><Icons.Wallet size={15} />Wallet <b>{ugx(wallet)}</b></NavLink>}
         </div>
         <nav>
@@ -101,12 +102,14 @@ export default function Shell() {
       <header className="hdr">
         <div className="hdr-left">
           <button className="icon-btn hdr-menu" onClick={() => setOpen(!open)} aria-label="Menu"><Icons.Menu size={20} /></button>
+          {user.clinic && <div className="hdr-brand"><Badge clinic={user.clinic} size={30} /><b>{user.clinic.name}</b></div>}
           <ThemePicker />
         </div>
         <div className="hdr-right">
           {!user.is_superadmin && !expired && <ClockIn />}
           <NotificationBell base={base} />
           <button className="avatar-btn" onClick={() => nav(`${base}/profile`)} title="My profile" aria-label="Open my profile"><Avatar user={user} size={38} /></button>
+          <button type="button" className="logout-btn" title="Log out" aria-label="Log out" onClick={() => { logout(); nav("/"); }}><Icons.LogOut size={16} /><span>Log out</span></button>
         </div>
       </header>
       <main className="main">
