@@ -32,7 +32,7 @@ export default function Returns() {
       <div className="panel">{rows.length === 0 ? <Empty text="No returns yet." /> : (
         <div className="scroll"><table className="table"><thead><tr><th>Return</th><th>Medicine</th><th>Qty</th><th>Reason</th><th>Inspection</th><th>Refund</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map((r) => (
-            <tr key={r.id}><td><b>{r.ref_no}</b><div className="sub">{fmtStamp(r.created_at)} · {r.recorded_by}{r.customer_name ? ` · ${r.customer_name}` : ""}</div></td><td>{r.product_name}<div className="sub">{r.stock_no || ""}</div></td><td>{r.quantity}</td><td>{r.reason}</td>
+            <tr key={r.id}><td><b>{r.ref_no}</b><div className="sub">{fmtStamp(r.created_at)} · {r.recorded_by}</div></td><td>{r.product_name}<div className="sub">{r.stock_no || ""}</div></td><td>{r.quantity}</td><td>{r.reason}</td>
               <td><Pill tone={INSPECT[r.inspection][0]}>{INSPECT[r.inspection][1]}</Pill>{r.inspection_note && <div className="sub">{r.inspection_note}</div>}</td>
               <td>{r.refund_amount ? `${ugx(r.refund_amount)} (${label(r.refund_method)})` : "-"}</td>
               <td><Pill tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Pill>{r.decision_note && <div className="sub">{r.decided_by}: {r.decision_note}</div>}</td>
@@ -61,7 +61,7 @@ function ReturnForm({ admin, onClose, onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const line = sale && sale.lines.find((l) => String(l.product_id) === String(f.product_id));
   const suggested = line && f.quantity ? Number(f.quantity) * line.unit_price : null;
-  const found = sales.filter((s) => !q.trim() || `${s.receipt_no} ${s.customer_name || ""}`.toLowerCase().includes(q.toLowerCase())).slice(0, 15);
+  const found = sales.filter((s) => !q.trim() || s.receipt_no.toLowerCase().includes(q.toLowerCase())).slice(0, 15);
   const submit = async (e) => {
     e.preventDefault(); setErr(""); setBusy(true);
     try {
@@ -76,9 +76,9 @@ function ReturnForm({ admin, onClose, onDone }) {
       <form onSubmit={submit}>
         {!sale ? (
           <>
-            <Input label="Find the sale (receipt number or customer)" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input label="Find the sale (receipt number)" value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="panel" style={{ maxHeight: 260, overflowY: "auto" }}>{found.length === 0 ? <Empty text="No sale found." /> : (
-              <table className="table"><tbody>{found.map((s) => <tr key={s.id} className="click" onClick={() => pick(s.id)}><td><b>{s.receipt_no}</b></td><td className="sub">{fmtStamp(s.created_at)}</td><td>{s.customer_name || "Walk-in"}</td><td>{ugx(s.total)}</td></tr>)}</tbody></table>)}</div>
+              <table className="table"><tbody>{found.map((s) => <tr key={s.id} className="click" onClick={() => pick(s.id)}><td><b>{s.receipt_no}</b></td><td className="sub">{fmtStamp(s.created_at)}</td><td>{ugx(s.total)}</td></tr>)}</tbody></table>)}</div>
           </>
         ) : (
           <>

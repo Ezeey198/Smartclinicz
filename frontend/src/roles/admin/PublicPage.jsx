@@ -1,4 +1,4 @@
-// Only this clinic's (or pharmacy's) admin manages what the public sees: details, services, locations, photos and videos.
+// Only this clinic's (or pharmacy's) admin manages what the public sees: details, services, photos and videos. The location is the one recorded for the clinic.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
@@ -6,7 +6,6 @@ import api, { errMsg } from "../../api";
 import { resizeImage } from "../../components/imageTools";
 import { mediaUrl } from "../../pages/public/media";
 import { Input, Notice, PageHead, Spinner } from "../../components/ui";
-import LocationDetect, { coordOrNull } from "../../components/LocationDetect";
 
 export default function PublicPage() {
   const [d, setD] = useState(null);
@@ -21,14 +20,13 @@ export default function PublicPage() {
 
   const flash = (tone, text) => setMsg({ tone, text });
   const set = (k) => (e) => setP({ ...p, [k]: e.target.value });
-  const setLoc = (i, patch) => setP({ ...p, locations: p.locations.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const upd = (list, i, k, val) => setP({ ...p, [list]: p[list].map((x, j) => (j === i ? { ...x, [k]: val } : x)) });
   const add = (list, blank) => setP({ ...p, [list]: [...p[list], blank] });
   const del = (list, i) => setP({ ...p, [list]: p[list].filter((_, j) => j !== i) });
 
   const save = async () => {
     setBusy("save");
-    try { const { data } = await api.put("/clinic/public", { ...p, services: p.services.filter((s) => s.name.trim()), locations: p.locations.filter((l) => l.address.trim()).map((l) => ({ ...l, latitude: coordOrNull(l.latitude), longitude: coordOrNull(l.longitude) })) }); setD(data); setP(data.profile); flash("success", "Saved. The public page is updated."); }
+    try { const { data } = await api.put("/clinic/public", { ...p, services: p.services.filter((s) => s.name.trim()) }); setD(data); setP(data.profile); flash("success", "Saved. The public page is updated."); }
     catch (x) { flash("error", errMsg(x)); } finally { setBusy(""); }
   };
   const photos = async (e) => {
@@ -76,23 +74,17 @@ export default function PublicPage() {
         <button className="btn ghost sm" onClick={() => add("services", { name: "", description: "", price: "" })}>+ Add service</button>
       </div>
 
-      <h3 className="section">Locations</h3>
+      <h3 className="section">Location</h3>
       <div className="panel pad">
-        <p className="hint" style={{ marginTop: 0 }}>Leave this empty to use the address in your clinic settings.</p>
-        {p.locations.map((l, i) => (
-          <div className="loc-edit" key={i}>
-            <div className="grid2">
-              <Input label="Name" value={l.label || ""} onChange={(e) => upd("locations", i, "label", e.target.value)} placeholder="Main branch" />
-              <Input label="Town or city" value={l.city || ""} onChange={(e) => upd("locations", i, "city", e.target.value)} />
-              <Input full label="Street address" value={l.address} onChange={(e) => upd("locations", i, "address", e.target.value)} />
-              <Input label="Opening hours" value={l.hours || ""} onChange={(e) => upd("locations", i, "hours", e.target.value)} />
-              <Input label="Phone" value={l.phone || ""} onChange={(e) => upd("locations", i, "phone", e.target.value)} />
-              <Input full label="Map link (optional)" value={l.map_url || ""} onChange={(e) => upd("locations", i, "map_url", e.target.value)} hint="Optional. If you detect the exact location below, it is used instead." />
-              <div className="full"><LocationDetect latitude={l.latitude} longitude={l.longitude} onChange={(la, lo) => setLoc(i, { latitude: la, longitude: lo })} /></div>
-            </div>
-            <button className="btn danger sm" onClick={() => del("locations", i)}>Remove this location</button>
-          </div>))}
-        <button className="btn ghost sm" onClick={() => add("locations", { label: "", address: "", city: "", hours: "", phone: "", map_url: "", latitude: null, longitude: null })}>+ Add location</button>
+        {d.location?.set || d.location?.address ? (
+          <>
+            <dl className="facts">
+              <dt>Address</dt><dd>{[d.location.address, d.location.city, d.location.district, d.location.country].filter(Boolean).join(", ") || "Being looked up"}</dd>
+              {d.location.set && <><dt>Position</dt><dd>{d.location.latitude}, {d.location.longitude}</dd></>}
+            </dl>
+            <p className="hint" style={{ marginBottom: 0 }}>The public page uses the location you recorded with <b>Use my location</b>, and its map shows that exact spot. It is recorded once for the whole system. To change it, use <Link to="/app/settings">Settings</Link>.</p>
+          </>
+        ) : <p className="hint" style={{ margin: 0 }}>No location has been recorded yet. Press <b>Use my location</b> in <Link to="/app/settings">Settings</Link>; it is then used everywhere, including this public page.</p>}
       </div>
       <div className="row" style={{ margin: "16px 0" }}><button className="btn primary" onClick={save} disabled={busy === "save"}>Save details</button></div>
 

@@ -30,10 +30,10 @@ export default function SalesTable({ scope, title, sub, canVoid = false }) {
         {day && <button className="btn ghost sm" onClick={() => setDay("")}>Show recent sales</button>}</div>
       <div className="panel">
         {rows.length === 0 ? <Empty text="No sales found." /> : (
-          <div className="scroll"><table className="table"><thead><tr><th>Receipt</th><th>When</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid by</th>{canVoid && <th>Sold by</th>}<th /></tr></thead>
+          <div className="scroll"><table className="table"><thead><tr><th>Receipt</th><th>When</th><th>Price list</th><th>Items</th><th>Total</th><th>Paid by</th>{canVoid && <th>Sold by</th>}<th /></tr></thead>
             <tbody>{rows.map((s) => (
               <tr key={s.id}><td><b>{s.receipt_no}</b>{s.status === "voided" && <> <Pill tone="coral">Cancelled</Pill></>}{s.void_reason && <div className="sub">{s.void_reason}</div>}</td>
-                <td className="sub">{fmtStamp(s.created_at)}</td><td>{s.customer_name || <span className="sub">Walk-in</span>}</td><td>{s.items}</td><td><b>{ugx(s.total)}</b></td><td>{label(s.payment_method)}</td>
+                <td className="sub">{fmtStamp(s.created_at)}</td><td>{label(s.price_type || "retail")}</td><td>{s.items}</td><td><b>{ugx(s.total)}</b></td><td>{label(s.payment_method)}</td>
                 {canVoid && <td>{s.sold_by}</td>}
                 <td className="row-actions"><button className="btn ghost sm" onClick={() => openReceipt(s)}>Receipt</button>
                   {canVoid && s.status === "completed" && <button className="btn danger sm" onClick={() => cancel(s)}>Cancel sale</button>}</td></tr>))}</tbody></table></div>

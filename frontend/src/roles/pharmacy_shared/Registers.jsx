@@ -13,14 +13,13 @@ const FIELDS = {
   quality_inspection: { fields: [["medicine", "Medicine"], ["batch", "Batch"], ["result", "Result", "select", ["pass", "fail"]], ["findings", "Findings (colour, seals, packaging…)"], ["action", "Action"]], summary: "Medicine inspected" },
   quarantine: { fields: [["medicine", "Medicine"], ["batch", "Batch"], ["quantity", "Quantity", "number"], ["reason", "Reason"]], summary: "Medicine quarantined", note: "Quarantine and recall entries are made automatically when you set a batch to quarantined or recalled in Stock control." },
   recall: { fields: [["medicine", "Medicine"], ["batch", "Batch"], ["supplier", "Supplier or manufacturer"], ["reason", "Reason for the recall"], ["action", "Action taken"]], summary: "Medicine recalled", note: "Set the batch to Recalled in Stock control so it can never be sold." },
-  adverse_reaction: { fields: [["medicine", "Medicine"], ["batch", "Batch"], ["customer", "Customer"], ["reaction", "Reaction described"], ["severity", "Severity", "select", ["mild", "moderate", "severe"]], ["reported_to", "Reported to (doctor, regulator)"], ["action", "Action"]], summary: "Medicine and reaction" },
-  medication_error: { fields: [["medicine", "Medicine"], ["error_type", "Type of error", "select", ["wrong medicine", "wrong dose", "wrong quantity", "wrong customer", "label error", "other"]], ["customer", "Customer"], ["description", "What happened"], ["action", "Action taken"]], summary: "Short description" },
-  controlled: { fields: [["medicine", "Medicine"], ["quantity", "Quantity", "number"], ["balance_after", "Balance after", "number"], ["customer", "Customer"], ["prescriber", "Prescriber"], ["note", "Note"]], summary: "Controlled medicine entry", note: "Every sale of a controlled medicine is entered here automatically. Use this only for other movements such as receipts." },
+  adverse_reaction: { fields: [["medicine", "Medicine"], ["batch", "Batch"], ["reaction", "Reaction described"], ["severity", "Severity", "select", ["mild", "moderate", "severe"]], ["reported_to", "Reported to (doctor, regulator)"], ["action", "Action"]], summary: "Medicine and reaction" },
+  medication_error: { fields: [["medicine", "Medicine"], ["error_type", "Type of error", "select", ["wrong medicine", "wrong dose", "wrong quantity", "wrong customer", "label error", "other"]], ["description", "What happened"], ["action", "Action taken"]], summary: "Short description" },
   cleaning: { fields: [["area", "Area cleaned"], ["cleaned_by", "Cleaned by"], ["notes", "Notes"]], summary: "Cleaning done" },
   pest_control: { fields: [["provider", "Pest control provider"], ["findings", "Findings"], ["action", "Treatment or action"]], summary: "Inspection or treatment" },
   equipment: { fields: [["equipment", "Equipment (refrigerator, scale…)"], ["work_done", "Work done"], ["next_due", "Next due", "date"]], amount: "Cost (UGX)", summary: "Equipment serviced" },
   incident: { fields: [["type", "Type", "select", ["theft", "loss", "damaged medicine", "stock error", "suspicious transaction", "accident", "other"]], ["medicine", "Medicine involved"], ["quantity", "Quantity", "number"], ["description", "What happened"], ["action", "Action taken"]], summary: "Short description" },
-  complaint: { fields: [["customer", "Customer"], ["phone", "Phone"], ["complaint", "Complaint"]], summary: "What the complaint is about" },
+  complaint: { fields: [["complaint", "Complaint"]], summary: "What the complaint is about" },
   handover: { fields: [["to", "Handed over to"], ["cash", "Cash handed over (UGX)", "number"], ["stock_notes", "Stock notes (low, damaged, expired)"], ["pending", "Pending issues"]], summary: "Shift handover" },
   low_stock: { fields: [["medicine", "Medicine"], ["quantity_left", "Quantity left", "number"], ["note", "Note"]], summary: "Medicine running low" },
   cash_handover: { fields: [["to", "Handed to"], ["note", "Note"]], amount: "Amount handed over (UGX)", summary: "Cash handed over" },
@@ -56,10 +55,10 @@ export default function Registers() {
       </div>
       {cfg.note && <Notice>{cfg.note}</Notice>}
       <div className="panel">{!rows ? <Spinner /> : rows.length === 0 ? <Empty text="No entries yet." /> : (
-        <div className="scroll"><table className="table"><thead><tr><th>Date</th><th>Entry</th><th>Details</th>{cfg.amount || kind === "controlled" ? <th>{cfg.amount ? "Amount" : "Quantity"}</th> : null}<th>Status</th><th>Recorded by</th><th /></tr></thead>
+        <div className="scroll"><table className="table"><thead><tr><th>Date</th><th>Entry</th><th>Details</th>{cfg.amount ? <th>Amount</th> : null}<th>Status</th><th>Recorded by</th><th /></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id}><td>{r.record_date}<div className="sub">{fmtStamp(r.created_at)}</div></td><td><b>{r.title}</b></td><td className="sub" style={{ maxWidth: 340 }}>{detail(r.details)}</td>
-              {cfg.amount || kind === "controlled" ? <td>{cfg.amount ? ugx(r.amount) : r.amount}</td> : null}
+              {cfg.amount ? <td>{ugx(r.amount)}</td> : null}
               <td>{r.status === "open" ? <Pill tone="amber">Open</Pill> : r.status === "resolved" ? <Pill tone="green">Resolved</Pill> : <Pill tone="gray">{label(r.status)}</Pill>}{r.resolution && <div className="sub">{r.resolved_by}: {r.resolution}</div>}</td><td>{r.recorded_by}</td>
               <td className="row-actions">{admin && r.status === "open" && <button className="btn ghost sm" onClick={() => setModal({ type: "resolve", r })}>Resolve</button>}</td></tr>))}</tbody></table></div>)}</div>
       {modal?.type === "new" && <EntryForm kind={kind} cfg={cfg} title={cur.label} onClose={() => setModal(null)} onDone={() => { setModal(null); m.ok("Entry recorded."); load(); }} />}

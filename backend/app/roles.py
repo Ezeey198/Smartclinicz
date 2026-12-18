@@ -38,7 +38,7 @@ def enabled_roles(clinic):
     return DEFAULT_ROLES + extra_roles(clinic)
 _B = ["patients", "appointments", "visits", "lab", "pharmacy", "inventory", "billing", "prices", "accounts"]
 CLASS_MODULES = {"B": _B + ["cases", "clinical", "labwork"], "A": _B + ["imaging", "hr", "payroll", "clinical", "labwork"]}
-CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "customers", "prescriptions", "returns", "stocktake", "registers", "finance"]
+CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "returns", "stocktake", "registers", "finance"]
 CLASS_NAMES = {"A": "Clinic", "B": "Clinic", "P": "Pharmacy"}   # shown to people; the clinic class itself is internal
 
 ROLE_DESC = {
@@ -93,8 +93,6 @@ MODULE_ACCESS = {
     "suppliers": {"write": [], "read": []},
     "purchases": {"write": [], "read": []},
     "sales": {"write": ["pharmacy_seller"], "read": []},
-    "customers": {"write": ["pharmacy_seller"], "read": []},          # the customer register
-    "prescriptions": {"write": ["pharmacy_seller"], "read": []},      # the seller records and refers; only the admin verifies
     "returns": {"write": ["pharmacy_seller"], "read": []},            # the seller requests; only the admin approves refunds
     "stocktake": {"write": ["pharmacy_seller"], "read": []},          # the seller assists with counting; only the admin finalizes
     "registers": {"write": ["pharmacy_seller"], "read": []},          # incidents, handover, cleaning, temperatures; the admin sees every register

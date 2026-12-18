@@ -1,7 +1,7 @@
 """The rest of the standalone pharmacy's work (organisation class P), taken from the pharmacy management document:
-medicine categories, the customer register, prescriptions (seller records, admin verifies), returns and refunds (seller requests, admin approves),
+medicine categories, returns and refunds (seller requests, admin approves),
 expired / damaged disposals, quarantine and recall of batches, physical stock-taking with the discrepancy register, purchase orders with goods-received notes,
-supplier payments, credit sales and customer debts, daily cash reconciliation, the operating and safety registers, and the record reports.
+supplier payments, daily cash reconciliation, the operating and safety registers, and the record reports.
 Every stock change goes to the stock movement register, every action is logged, and nothing completed is deleted."""
 import json
 from datetime import datetime, timedelta
@@ -14,18 +14,17 @@ from .. import phstock as ph
 from ..activity import log
 from ..database import get_db
 from ..deps import clinic_admin_only, module_guard
-from ..models import (Disposal, Expense, MedicineCategory, PharmCustomer, PharmPurchase, PharmPurchaseLine, PharmRegister, PharmReturn, PharmRx, PharmStockTake,
+from ..models import (Disposal, Expense, MedicineCategory, PharmPurchase, PharmPurchaseLine, PharmRegister, PharmReturn, PharmStockTake,
                       PharmStockTakeLine, Product, Purchase, PurchaseLine, Sale, SaleLine, StockAdjustment, StockBatch, Supplier, User, role_list)
 from ..notify import flush_sms, notify_roles
 from ..stockkeeping import next_code
 from ..wallet import wallet_post
-from .pharmacy import _check_expiry
+from .pharmacy import _check_expiry, _same_batch_same_expiry
 from .records import ser
 
 router = APIRouter(prefix="/ph", tags=["pharmacy-operations"])
 r_products, w_products = module_guard("products"), module_guard("products", write=True)
-r_customers, w_customers = module_guard("customers"), module_guard("customers", write=True)
-w_rx, w_returns = module_guard("prescriptions", write=True), module_guard("returns", write=True)
+w_returns = module_guard("returns", write=True)
 w_count, w_reg, w_fin = module_guard("stocktake", write=True), module_guard("registers", write=True), module_guard("finance", write=True)
 r_sales = module_guard("sales")
 METHODS = Literal["cash", "mobile_money", "card"]
@@ -125,146 +124,8 @@ def delete_category(cid: int, user=Depends(w_products), db: Session = Depends(ge
     return {"ok": True}
 
 
-# ------------------------------------------------------------------ customer register
-def _customer(db, c):
-    sales = db.query(Sale).filter(Sale.clinic_id == c.clinic_id, Sale.customer_id == c.id, Sale.status == "completed").all()
-    return {"id": c.id, "name": c.name, "phone": c.phone, "address": c.address, "notes": c.notes, "created_by": c.created_by, "purchases": len(sales),
-            "spent": round(sum(s.total or 0 for s in sales), 2), "last_purchase": max((s.created_at for s in sales), default=None) and max(s.created_at for s in sales).isoformat()}
-
-
-@router.get("/customers")
-def customers(user=Depends(r_customers), db: Session = Depends(get_db)):
-    return [_customer(db, c) for c in db.query(PharmCustomer).filter(PharmCustomer.clinic_id == user.clinic_id).order_by(PharmCustomer.name).limit(1000)]
-
-
-class CustomerIn(BaseModel):
-    name: str = Field(min_length=2, max_length=150)
-    phone: str | None = Field(default=None, max_length=50)
-    address: str | None = Field(default=None, max_length=300)
-    notes: str | None = Field(default=None, max_length=300)
-
-
-@router.post("/customers", status_code=201)
-def add_customer(body: CustomerIn, user=Depends(w_customers), db: Session = Depends(get_db)):
-    phone = _clean(body.phone)
-    if phone and db.query(PharmCustomer.id).filter(PharmCustomer.clinic_id == user.clinic_id, PharmCustomer.phone == phone).first():
-        raise HTTPException(409, "A customer with this phone number is already registered.")
-    c = PharmCustomer(clinic_id=user.clinic_id, name=body.name.strip(), phone=phone, address=_clean(body.address), notes=_clean(body.notes), created_by=user.full_name)
-    db.add(c)
-    log(db, user, "customers", "created", f"{user.full_name} registered the customer {c.name}")
-    db.commit()
-    return _customer(db, c)
-
-
-@router.patch("/customers/{cid}")
-def edit_customer(cid: int, body: CustomerIn, user=Depends(w_customers), db: Session = Depends(get_db)):
-    c = db.query(PharmCustomer).filter(PharmCustomer.id == cid, PharmCustomer.clinic_id == user.clinic_id).first()
-    if not c:
-        raise HTTPException(404, "Customer not found.")
-    phone = _clean(body.phone)
-    if phone and db.query(PharmCustomer.id).filter(PharmCustomer.clinic_id == user.clinic_id, PharmCustomer.phone == phone, PharmCustomer.id != c.id).first():
-        raise HTTPException(409, "Another customer already has this phone number.")
-    c.name, c.phone, c.address, c.notes = body.name.strip(), phone, _clean(body.address), _clean(body.notes)
-    log(db, user, "customers", "updated", f"{user.full_name} updated the customer {c.name}")
-    db.commit()
-    return _customer(db, c)
-
-
-@router.get("/customers/{cid}/history")
-def customer_history(cid: int, user=Depends(r_customers), db: Session = Depends(get_db)):
-    """Customer purchase history. A seller sees only what they sold; the admin sees everything."""
-    c = db.query(PharmCustomer).filter(PharmCustomer.id == cid, PharmCustomer.clinic_id == user.clinic_id).first()
-    if not c:
-        raise HTTPException(404, "Customer not found.")
-    q = db.query(Sale).filter(Sale.clinic_id == user.clinic_id, Sale.customer_id == cid)
-    if not _is_admin(user):
-        q = q.filter(Sale.sold_by_id == user.id)
-    out = []
-    for s in q.order_by(Sale.id.desc()).limit(100):
-        items = db.query(SaleLine).filter(SaleLine.sale_id == s.id).all()
-        out.append({"id": s.id, "receipt_no": s.receipt_no, "created_at": s.created_at.isoformat(), "total": s.total, "status": s.status, "payment_method": s.payment_method,
-                    "items": "; ".join(f"{l.product_name} x{l.quantity:g}" for l in items)})
-    return {"customer": _customer(db, c), "sales": out}
-
-
-# ------------------------------------------------------------------ prescriptions
-def _rx(r):
-    try:
-        items = json.loads(r.items) if r.items and r.items.startswith("[") else r.items
-    except ValueError:
-        items = r.items
-    return {**ser(r), "items": items}
-
-
-@router.get("/rx")
-def rx_list(status: str | None = None, user=Depends(module_guard("prescriptions")), db: Session = Depends(get_db)):
-    q = db.query(PharmRx).filter(PharmRx.clinic_id == user.clinic_id)
-    if not _is_admin(user):
-        q = q.filter((PharmRx.created_by_id == user.id) | (PharmRx.status == "verified"))
-    if status:
-        q = q.filter(PharmRx.status == status)
-    return [_rx(r) for r in q.order_by(PharmRx.id.desc()).limit(500)]
-
-
-class RxIn(BaseModel):
-    customer_name: str = Field(min_length=2, max_length=150)
-    customer_phone: str | None = Field(default=None, max_length=50)
-    prescriber: str = Field(min_length=2, max_length=150)
-    facility: str | None = Field(default=None, max_length=150)
-    rx_date: str | None = None
-    items: str = Field(min_length=2, description="The medicines written on the prescription")
-    notes: str | None = Field(default=None, max_length=300)
-
-
-@router.post("/rx", status_code=201)
-def rx_add(body: RxIn, user=Depends(w_rx), db: Session = Depends(get_db)):
-    """The seller records a prescription and refers it. The admin (the authorised professional) verifies it before it can be dispensed."""
-    r = PharmRx(clinic_id=user.clinic_id, rx_no=next_code(db, PharmRx, PharmRx.rx_no, user.clinic_id, "RX"), customer_name=body.customer_name.strip(), customer_phone=_clean(body.customer_phone),
-                prescriber=body.prescriber.strip(), facility=_clean(body.facility), rx_date=_date(body.rx_date) if body.rx_date else _today(), items=body.items.strip(), notes=_clean(body.notes),
-                status="pending", created_by=user.full_name, created_by_id=user.id)
-    db.add(r)
-    db.flush()
-    if _is_admin(user):                          # the admin is the authorised professional: it is verified as it is recorded
-        r.status, r.decided_by, r.decided_at, r.decision_note = "verified", user.full_name, datetime.utcnow(), "Recorded and verified by the admin"
-    log(db, user, "prescriptions", "created", f"{user.full_name} recorded prescription {r.rx_no} for {r.customer_name}", {"prescriber": r.prescriber})
-    tell_admin(db, user, "Prescription needs verifying", f"{r.rx_no} for {r.customer_name}, prescribed by {r.prescriber}", "/app/prescriptions")
-    db.commit()
-    flush_sms()
-    return _rx(r)
-
-
-class RxDecision(BaseModel):
+class DecisionNote(BaseModel):
     note: str | None = Field(default=None, max_length=300)
-
-
-def _rx_decide(rid, ok, note, admin, db):
-    r = db.query(PharmRx).filter(PharmRx.id == rid, PharmRx.clinic_id == admin.clinic_id).first()
-    if not r:
-        raise HTTPException(404, "Prescription not found.")
-    if r.status != "pending":
-        raise HTTPException(400, f"This prescription is already {r.status}.")
-    if not ok and not _clean(note):
-        raise HTTPException(422, "Give a reason for rejecting the prescription.")
-    r.status, r.decided_by, r.decided_at, r.decision_note = ("verified" if ok else "rejected"), admin.full_name, datetime.utcnow(), _clean(note)
-    log(db, admin, "prescriptions", "verified" if ok else "rejected", f"{admin.full_name} {'verified' if ok else 'rejected'} prescription {r.rx_no}", {"note": r.decision_note})
-    if r.created_by_id and r.created_by_id != admin.id:
-        u = db.get(User, r.created_by_id)
-        if u:
-            from ..notify import notify
-            notify(db, f"Prescription {r.rx_no} {'verified' if ok else 'rejected'}", r.decision_note or "", users=[u], link="/app/prescriptions", kind="pharmacy")
-    db.commit()
-    flush_sms()
-    return _rx(r)
-
-
-@router.post("/rx/{rid}/verify")
-def rx_verify(rid: int, body: RxDecision, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
-    return _rx_decide(rid, True, body.note, admin, db)
-
-
-@router.post("/rx/{rid}/reject")
-def rx_reject(rid: int, body: RxDecision, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
-    return _rx_decide(rid, False, body.note, admin, db)
 
 
 # ------------------------------------------------------------------ returns and refunds
@@ -314,7 +175,7 @@ def return_add(body: ReturnIn, user=Depends(w_returns), db: Session = Depends(ge
     line = next((l for l in lines if l.quantity >= body.quantity), lines[0])
     b = db.get(StockBatch, line.batch_id) if line.batch_id else None
     r = PharmReturn(clinic_id=cid, ref_no=next_code(db, PharmReturn, PharmReturn.ref_no, cid, "RET"), item_id=p.id, item_name=p.name, batch_id=b.id if b else None, stock_no=b.stock_no if b else None,
-                    quantity=body.quantity, reason=body.reason.strip(), source="sale", sale_id=sale.id, customer_name=sale.customer_name, refund_amount=body.refund_amount,
+                    quantity=body.quantity, reason=body.reason.strip(), source="sale", sale_id=sale.id, refund_amount=body.refund_amount,
                     refund_method=body.refund_method or (sale.payment_method if body.refund_amount and sale.payment_method in ("cash", "mobile_money", "card") else ("cash" if body.refund_amount else None)),
                     inspection=body.inspection, inspection_note=_clean(body.inspection_note), recorded_by=user.full_name, status="awaiting_approval")
     db.add(r)
@@ -355,7 +216,7 @@ def _ret_decide(db, user, r, approve, note):
 
 
 @router.post("/returns/{rid}/approve")
-def return_approve(rid: int, body: RxDecision, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
+def return_approve(rid: int, body: DecisionNote, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
     r = db.query(PharmReturn).filter(PharmReturn.id == rid, PharmReturn.clinic_id == admin.clinic_id).first()
     if not r:
         raise HTTPException(404, "Return not found.")
@@ -365,7 +226,7 @@ def return_approve(rid: int, body: RxDecision, admin=Depends(clinic_admin_only),
 
 
 @router.post("/returns/{rid}/reject")
-def return_reject(rid: int, body: RxDecision, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
+def return_reject(rid: int, body: DecisionNote, admin=Depends(clinic_admin_only), db: Session = Depends(get_db)):
     r = db.query(PharmReturn).filter(PharmReturn.id == rid, PharmReturn.clinic_id == admin.clinic_id).first()
     if not r:
         raise HTTPException(404, "Return not found.")
@@ -658,7 +519,10 @@ def order_receive(oid: int, body: ReceiveIn, user=Depends(module_guard("purchase
             raise HTTPException(400, f"{l.item_name}: only {l.qty_ordered - l.qty_received:g} more can be received on this order.")
         p = _product(db, user, l.item_id)
         _check_expiry(p, r.expiry_date, r.mfg_date)
-        bno = ph.new_batch_no(db, cid)                      # batch numbers are always generated by the system
+        bno = _clean(r.batch_no)
+        if not bno:
+            raise HTTPException(422, f"{p.name}: enter the batch number from the pack.")
+        _same_batch_same_expiry(db, cid, p, bno, r.expiry_date)
         l.qty_received += r.quantity
         db.add(PurchaseLine(clinic_id=cid, purchase_id=grn.id, product_id=p.id, product_name=p.name, batch_no=bno, expiry_date=r.expiry_date or None, quantity=r.quantity, unit_cost=l.unit_cost))
         nb = StockBatch(clinic_id=cid, product_id=p.id, batch_no=bno, expiry_date=r.expiry_date or None, quantity=r.quantity, cost_price=l.unit_cost, supplier_id=o.supplier_id, purchase_id=grn.id,
@@ -747,63 +611,12 @@ def _supplier_balances(db, cid):
              "owing": round(bought.get(i, 0) - paid.get(i, 0) - credit.get(i, 0), 2)} for i, s in sups.items()]
 
 
-# ------------------------------------------------------------------ credit sales and customer debts
-def _debts(db, cid):
-    owed, names = {}, {}
-    for s in db.query(Sale).filter(Sale.clinic_id == cid, Sale.status == "completed", Sale.payment_method == "credit"):
-        if s.customer_id:
-            owed[s.customer_id] = owed.get(s.customer_id, 0) + (s.total or 0)
-    paid = {}
-    for r in db.query(PharmRegister).filter(PharmRegister.clinic_id == cid, PharmRegister.kind == "debt_payment"):
-        try:
-            c = (json.loads(r.details or "{}") or {}).get("customer_id")
-        except ValueError:
-            c = None
-        if c:
-            paid[int(c)] = paid.get(int(c), 0) + (r.amount or 0)
-    for c in db.query(PharmCustomer).filter(PharmCustomer.clinic_id == cid, PharmCustomer.id.in_(list(owed) or [0])):
-        names[c.id] = c
-    return [{"customer_id": i, "name": names[i].name if i in names else "?", "phone": names[i].phone if i in names else None, "credit_sales": round(v, 2), "paid": round(paid.get(i, 0), 2),
-             "balance": round(v - paid.get(i, 0), 2)} for i, v in owed.items()]
-
-
-@router.get("/debts")
-def debts(user=Depends(clinic_admin_only), db: Session = Depends(get_db)):
-    return sorted(_debts(db, user.clinic_id), key=lambda r: -r["balance"])
-
-
-class DebtPayIn(BaseModel):
-    customer_id: int
-    amount: float = Field(gt=0)
-    method: METHODS = "cash"
-    reference: str | None = Field(default=None, max_length=80)
-
-
-@router.post("/debts/pay", status_code=201)
-def debt_pay(body: DebtPayIn, user=Depends(clinic_admin_only), db: Session = Depends(get_db)):
-    row = next((d for d in _debts(db, user.clinic_id) if d["customer_id"] == body.customer_id), None)
-    if not row:
-        raise HTTPException(404, "This customer has no credit sales.")
-    if body.amount > row["balance"] + 0.01:
-        raise HTTPException(400, f"{row['name']} owes UGX {row['balance']:,.0f}. The payment is more than that.")
-    if body.method != "cash" and not _clean(body.reference):
-        raise HTTPException(422, "Enter the transaction reference.")
-    rec = PharmRegister(clinic_id=user.clinic_id, kind="debt_payment", record_date=_today(), title=f"Debt payment: {row['name']}", amount=body.amount, status="paid", recorded_by=user.full_name, recorded_by_id=user.id,
-                        details=json.dumps({"customer_id": body.customer_id, "customer": row["name"], "method": body.method, "reference": body.reference}))
-    db.add(rec)
-    wallet_post(db, user.clinic, user, "debt_payment", body.amount, method=body.method, reference=body.reference, description=f"Debt payment from {row['name']}")
-    log(db, user, "finance", "created", f"{user.full_name} received UGX {body.amount:,.0f} from {row['name']} against their credit balance", {"method": body.method})
-    db.commit()
-    return {**row, "paid": row["paid"] + body.amount, "balance": row["balance"] - body.amount}
-
-
 # ------------------------------------------------------------------ the operating and safety registers
 KINDS = {   # kind: (label, group, who may record it)
     "temperature": ("Storage temperature", "Medicine safety", "all"), "refrigerator": ("Refrigerator temperature", "Medicine safety", "all"),
     "storage_inspection": ("Storage inspection", "Medicine safety", "admin"), "quality_inspection": ("Medicine quality inspection", "Medicine safety", "admin"),
     "quarantine": ("Quarantine", "Medicine safety", "admin"), "recall": ("Medicine recall", "Medicine safety", "admin"),
     "adverse_reaction": ("Adverse drug reaction", "Medicine safety", "all"), "medication_error": ("Medication error", "Medicine safety", "all"),
-    "controlled": ("Controlled medicines", "Medicine safety", "admin"),
     "cleaning": ("Cleaning and sanitation", "Premises", "all"), "pest_control": ("Pest control", "Premises", "admin"), "equipment": ("Equipment maintenance", "Premises", "admin"),
     "incident": ("Incident (loss, theft, damage, error)", "Operations", "all"), "complaint": ("Customer complaint", "Operations", "all"), "handover": ("Shift handover", "Operations", "all"),
     "low_stock": ("Low-stock report", "Operations", "all"),
@@ -890,19 +703,13 @@ def _day_money(db, user, day, scope):
     if scope != "all" or not _is_admin(user):
         q = q.filter(Sale.sold_by_id == user.id)
     sales = q.all()
-    by = {"cash": 0.0, "mobile_money": 0.0, "card": 0.0, "credit": 0.0}
+    by = {"cash": 0.0, "mobile_money": 0.0, "card": 0.0}
     for s in sales:
         by[s.payment_method] = by.get(s.payment_method, 0) + (s.total or 0)
     refunds_cash = 0.0
     if scope == "all" and _is_admin(user):
         for r in db.query(PharmReturn).filter(PharmReturn.clinic_id == user.clinic_id, PharmReturn.status == "approved", PharmReturn.decided_at >= a, PharmReturn.decided_at < b, PharmReturn.refund_method == "cash"):
             refunds_cash += r.refund_amount or 0
-        for r in db.query(PharmRegister).filter(PharmRegister.clinic_id == user.clinic_id, PharmRegister.kind == "debt_payment", PharmRegister.created_at >= a, PharmRegister.created_at < b):
-            try:
-                if (json.loads(r.details or "{}") or {}).get("method") == "cash":
-                    by["cash"] += r.amount or 0
-            except ValueError:
-                pass
     closed = db.query(PharmRegister).filter(PharmRegister.clinic_id == user.clinic_id, PharmRegister.kind == "cash_reconciliation", PharmRegister.record_date == _date(day),
                                             PharmRegister.recorded_by_id == user.id).first()
     return {"day": _date(day), "scope": "all" if scope == "all" and _is_admin(user) else "mine", "sales_count": len(sales), "total": round(sum(s.total or 0 for s in sales), 2), "by_method": {k: round(v, 2) for k, v in by.items()},
@@ -932,7 +739,7 @@ def cash_close(body: CloseIn, user=Depends(w_fin), db: Session = Depends(get_db)
     rec = PharmRegister(clinic_id=user.clinic_id, kind="cash_reconciliation", record_date=day, title=f"Daily cash reconciliation: {user.full_name}", amount=body.counted_cash,
                         status="balanced" if abs(diff) < 0.5 else "difference", recorded_by=user.full_name, recorded_by_id=user.id,
                         details=json.dumps({"expected_cash": m["expected_cash"], "counted_cash": body.counted_cash, "difference": diff, "mobile_money": m["by_method"]["mobile_money"], "card": m["by_method"]["card"],
-                                            "credit": m["by_method"]["credit"], "sales": m["sales_count"], "total_sold": m["total"], "note": _clean(body.note)}))
+                                            "sales": m["sales_count"], "total_sold": m["total"], "note": _clean(body.note)}))
     db.add(rec)
     log(db, user, "finance", "created", f"{user.full_name} closed {day}: expected UGX {m['expected_cash']:,.0f}, counted UGX {body.counted_cash:,.0f}" + (f", difference UGX {diff:,.0f}" if abs(diff) >= 0.5 else ""))
     if abs(diff) >= 0.5:
@@ -946,7 +753,6 @@ def cash_close(body: CloseIn, user=Depends(w_fin), db: Session = Depends(get_db)
 def dashboard_extra(db, user):
     cid = user.clinic_id
     out = {}
-    out["pending_rx"] = db.query(PharmRx).filter(PharmRx.clinic_id == cid, PharmRx.status == "pending", *([] if _is_admin(user) else [PharmRx.created_by_id == user.id])).count()
     out["pending_returns"] = db.query(PharmReturn).filter(PharmReturn.clinic_id == cid, PharmReturn.status == "awaiting_approval", *([] if _is_admin(user) else [PharmReturn.recorded_by == user.full_name])).count()
     prods = db.query(Product).filter(Product.clinic_id == cid).all()
     have = {}
@@ -957,7 +763,6 @@ def dashboard_extra(db, user):
     if _is_admin(user):
         out["held_batches"] = db.query(StockBatch).filter(StockBatch.clinic_id == cid, StockBatch.quantity > 0, StockBatch.status.in_(["quarantined", "recalled"])).count()
         out["open_orders"] = db.query(PharmPurchase).filter(PharmPurchase.clinic_id == cid, PharmPurchase.status.in_(["ordered", "partial"])).count()
-        out["customer_debts"] = round(sum(d["balance"] for d in _debts(db, cid)), 2)
         out["open_incidents"] = db.query(PharmRegister).filter(PharmRegister.clinic_id == cid, PharmRegister.status == "open", PharmRegister.kind.in_(["incident", "complaint", "adverse_reaction", "medication_error"])).count()
         out["stock_count_open"] = db.query(PharmStockTake).filter(PharmStockTake.clinic_id == cid, PharmStockTake.status == "counting").count()
     else:
@@ -973,7 +778,7 @@ def _col(key, label, kind="text"):
 REPORTS = [("sales", "Sales"), ("payments", "Payment summary"), ("discounts", "Discounts"), ("cancelled", "Cancelled sales"), ("refunds", "Returns and refunds"), ("pnl", "Profit and loss"),
            ("stock", "Stock levels"), ("low", "Low stock"), ("out", "Out of stock"), ("expiry", "Expiry"), ("held", "Quarantine and recall"), ("movements", "Stock movements"),
            ("disposals", "Expired and damaged"), ("discrepancy", "Stock discrepancies"), ("orders", "Orders and deliveries"), ("suppliers", "Supplier balances"),
-           ("controlled", "Controlled medicines"), ("prescriptions", "Prescriptions"), ("customers", "Customers"), ("debts", "Customer debts"), ("expenses", "Expenses"),
+           ("expenses", "Expenses"),
            ("cash", "Cash reconciliation"), ("staff", "Staff")]
 
 
@@ -992,17 +797,17 @@ def report(kind: str, start: str | None = None, end: str | None = None, user=Dep
     sales_q = lambda *f: db.query(Sale).filter(Sale.clinic_id == cid, Sale.created_at >= a, Sale.created_at < b, *f).order_by(Sale.id)
     if kind == "sales":
         title, total_key = "Sales", "total"
-        cols = [_col("receipt", "Receipt"), _col("date", "Date"), _col("customer", "Customer"), _col("items", "Items", "num"), _col("total", "Total (UGX)", "money"), _col("method", "Paid by"), _col("reference", "Reference"), _col("by", "Sold by")]
+        cols = [_col("receipt", "Receipt"), _col("date", "Date"), _col("price", "Price list"), _col("items", "Items", "num"), _col("total", "Total (UGX)", "money"), _col("method", "Paid by"), _col("reference", "Reference"), _col("by", "Sold by")]
         for s in sales_q(Sale.status == "completed"):
             n = db.query(func.coalesce(func.sum(SaleLine.quantity), 0)).filter(SaleLine.sale_id == s.id).scalar()
-            rows.append({"receipt": s.receipt_no, "date": day(s.created_at), "customer": s.customer_name or "Walk-in", "items": float(n), "total": s.total, "method": s.payment_method, "reference": s.payment_ref or "", "by": s.sold_by})
+            rows.append({"receipt": s.receipt_no, "date": day(s.created_at), "price": (s.price_type or "retail").capitalize(), "items": float(n), "total": s.total, "method": s.payment_method, "reference": s.payment_ref or "", "by": s.sold_by})
     elif kind == "payments":
         title, total_key = "Daily payment summary", "total"
-        cols = [_col("day", "Day"), _col("cash", "Cash (UGX)", "money"), _col("mobile", "Mobile money (UGX)", "money"), _col("card", "Card (UGX)", "money"), _col("credit", "Credit (UGX)", "money"), _col("total", "Total (UGX)", "money")]
+        cols = [_col("day", "Day"), _col("cash", "Cash (UGX)", "money"), _col("mobile", "Mobile money (UGX)", "money"), _col("card", "Card (UGX)", "money"), _col("total", "Total (UGX)", "money")]
         by = {}
         for s in sales_q(Sale.status == "completed"):
-            d = by.setdefault(s.created_at.strftime("%Y-%m-%d"), {"day": s.created_at.strftime("%Y-%m-%d"), "cash": 0.0, "mobile": 0.0, "card": 0.0, "credit": 0.0, "total": 0.0})
-            d[{"cash": "cash", "mobile_money": "mobile", "card": "card", "credit": "credit"}.get(s.payment_method, "cash")] += s.total or 0
+            d = by.setdefault(s.created_at.strftime("%Y-%m-%d"), {"day": s.created_at.strftime("%Y-%m-%d"), "cash": 0.0, "mobile": 0.0, "card": 0.0, "total": 0.0})
+            d[{"cash": "cash", "mobile_money": "mobile", "card": "card"}.get(s.payment_method, "cash")] += s.total or 0
             d["total"] += s.total or 0
         rows = sorted(by.values(), key=lambda r: r["day"])
     elif kind == "discounts":
@@ -1089,29 +894,6 @@ def report(kind: str, start: str | None = None, end: str | None = None, user=Dep
         title = "Supplier payments and balances"
         cols = [_col("supplier", "Supplier"), _col("bought_on_credit", "Bought, not paid from wallet (UGX)", "money"), _col("paid", "Paid (UGX)", "money"), _col("credit_notes", "Credit notes (UGX)", "money"), _col("owing", "Owing (UGX)", "money")]
         rows = _supplier_balances(db, cid)
-    elif kind == "controlled":
-        title = "Controlled medicines register"
-        cols = [_col("date", "Date"), _col("medicine", "Medicine"), _col("quantity", "Quantity", "num"), _col("balance", "Balance after", "num"), _col("customer", "Customer"), _col("prescriber", "Prescriber"), _col("rx", "Prescription"), _col("receipt", "Receipt"), _col("by", "By")]
-        for r in db.query(PharmRegister).filter(PharmRegister.clinic_id == cid, PharmRegister.kind == "controlled", PharmRegister.created_at >= a, PharmRegister.created_at < b).order_by(PharmRegister.id):
-            d = _reg(r)["details"]
-            rows.append({"date": day(r.created_at), "medicine": d.get("medicine", r.title), "quantity": d.get("quantity", r.amount), "balance": d.get("balance_after", ""), "customer": d.get("customer", ""),
-                         "prescriber": d.get("prescriber", ""), "rx": d.get("prescription", ""), "receipt": d.get("receipt", ""), "by": r.recorded_by})
-    elif kind == "prescriptions":
-        title = "Prescription register"
-        cols = [_col("rx", "Prescription"), _col("date", "Date"), _col("customer", "Customer"), _col("prescriber", "Prescriber"), _col("items", "Medicines"), _col("status", "Status"), _col("verified", "Verified by"), _col("by", "Recorded by")]
-        for r in db.query(PharmRx).filter(PharmRx.clinic_id == cid, PharmRx.created_at >= a, PharmRx.created_at < b).order_by(PharmRx.id):
-            rows.append({"rx": r.rx_no, "date": day(r.created_at), "customer": r.customer_name, "prescriber": r.prescriber, "items": r.items, "status": r.status, "verified": r.decided_by or "", "by": r.created_by})
-    elif kind == "customers":
-        title = "Customer register"
-        cols = [_col("name", "Customer"), _col("phone", "Phone"), _col("address", "Address"), _col("purchases", "Purchases", "num"), _col("spent", "Spent (UGX)", "money"), _col("by", "Registered by")]
-        for c in db.query(PharmCustomer).filter(PharmCustomer.clinic_id == cid).order_by(PharmCustomer.name):
-            d = _customer(db, c)
-            rows.append({"name": c.name, "phone": c.phone or "", "address": c.address or "", "purchases": d["purchases"], "spent": d["spent"], "by": c.created_by or ""})
-        total_key = "spent"
-    elif kind == "debts":
-        title, total_key = "Customer debt register", "balance"
-        cols = [_col("name", "Customer"), _col("phone", "Phone"), _col("credit_sales", "Credit sales (UGX)", "money"), _col("paid", "Paid (UGX)", "money"), _col("balance", "Balance (UGX)", "money")]
-        rows = sorted(_debts(db, cid), key=lambda r: -r["balance"])
     elif kind == "expenses":
         title, total_key = "Pharmacy expenses", "amount"
         cols = [_col("date", "Date"), _col("description", "Description"), _col("category", "Category"), _col("amount", "Amount (UGX)", "money"), _col("wallet", "From wallet"), _col("by", "Recorded by")]

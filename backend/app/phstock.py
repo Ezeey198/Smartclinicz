@@ -20,16 +20,6 @@ def new_stock_no(db, clinic_id):
     return next_code(db, StockBatch, StockBatch.stock_no, clinic_id, "STK")
 
 
-def new_batch_no(db, clinic_id):
-    """The next automatic batch number for this pharmacy: BAT-000001, BAT-000002... Every batch that comes in gets its own."""
-    top = db.query(func.max(StockBatch.batch_no)).filter(StockBatch.clinic_id == clinic_id, StockBatch.batch_no.like("BAT-%")).scalar()
-    try:
-        n = int(top.split("-")[1]) + 1 if top else 1
-    except (ValueError, IndexError):
-        n = db.query(StockBatch.id).filter(StockBatch.clinic_id == clinic_id).count() + 1
-    return f"BAT-{n:06d}"
-
-
 def new_med_code(db, clinic_id):
     return next_code(db, Product, Product.medicine_code, clinic_id, "MED")
 

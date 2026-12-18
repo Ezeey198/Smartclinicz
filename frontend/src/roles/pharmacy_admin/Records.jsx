@@ -5,7 +5,7 @@ import { useAuth } from "../../auth";
 import { today } from "../../components/pharmacy/kit";
 import { Input, Notice, PageHead, Spinner, ugx } from "../../components/ui";
 
-const NO_RANGE = ["stock", "low", "out", "expiry", "held", "suppliers", "customers", "debts", "staff"];
+const NO_RANGE = ["stock", "low", "out", "expiry", "held", "suppliers", "staff"];
 
 // Every pharmacy record and report in one place: pick a report and a period, view it, and print it.
 export default function Records() {
@@ -22,7 +22,7 @@ export default function Records() {
   const preset = (days) => { const e = new Date(); const s = new Date(); s.setDate(e.getDate() - days + 1); setRange({ start: s.toISOString().slice(0, 10), end: e.toISOString().slice(0, 10) }); };
   return (
     <>
-      <PageHead title="Records and reports" sub="Daily, weekly and monthly reports and every pharmacy register: sales, stock, expiry, purchases, refunds, discounts, controlled medicines, debts, expenses and profit.">
+      <PageHead title="Records and reports" sub="Daily, weekly and monthly reports and every pharmacy register: sales, stock, expiry, purchases, refunds, discounts, expenses and profit.">
         <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button></PageHead>
       {err && <Notice tone="error">{err}</Notice>}
       <div className="row no-print" style={{ alignItems: "end", marginBottom: 12 }}>

@@ -8,20 +8,20 @@ export function AddBatchModal({ product, onClose, onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setErr("");
-    try { await api.post(`/pharmacy/products/${product.id}/batches`, { ...f, quantity: Number(f.quantity), cost_price: Number(f.cost_price || 0), mfg_date: f.mfg_date || null, expiry_date: f.expiry_date || null }); onDone(); } catch (x) { setErr(errMsg(x)); }
+    try { await api.post(`/pharmacy/products/${product.id}/batches`, { ...f, batch_no: f.batch_no.trim(), quantity: Number(f.quantity), cost_price: Number(f.cost_price || 0), mfg_date: f.mfg_date || null, expiry_date: f.expiry_date || null }); onDone(); } catch (x) { setErr(errMsg(x)); }
   };
   return (
     <Modal title={`Add stock · ${product.name}`} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="grid2">
-          <Input label={`Quantity (${product.unit || "units"})`} type="number" min="0" step="any" value={f.quantity} onChange={set("quantity")} required />
+          <Input label="Quantity" type="number" min="0" step="any" value={f.quantity} onChange={set("quantity")} required />
           <Input label="Cost price per unit (UGX)" type="number" min="0" step="any" value={f.cost_price} onChange={set("cost_price")} />
-          <Input label="Batch number" value={f.batch_no} onChange={set("batch_no")} />
+          <Input label="Batch number" value={f.batch_no} onChange={set("batch_no")} required hint="Type it exactly as printed on the pack." />
           <Input label="Storage location" value={f.location} onChange={set("location")} />
           <Input label="Manufacturing date" type="date" value={f.mfg_date} onChange={set("mfg_date")} />
-          <Input label="Expiry date" type="date" value={f.expiry_date} onChange={set("expiry_date")} />
+          <Input label="Expiry date" type="date" value={f.expiry_date} onChange={set("expiry_date")} required />
         </div>
-        <Notice>For stock that came from a supplier, use Purchases so the supplier and cost are recorded. This is for opening stock. A Stock ID is made automatically.</Notice>
+        <Notice>For stock that came from a supplier, use Purchases so the supplier and cost are recorded. This is for opening stock. A Stock ID is made automatically; the batch number is the one you type from the pack.</Notice>
         {err && <Notice tone="error">{err}</Notice>}
         <div className="modal-foot"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Add to stock</button></div>
       </form>

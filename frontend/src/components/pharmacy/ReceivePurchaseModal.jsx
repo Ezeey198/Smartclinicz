@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api, { errMsg } from "../../api";
 import { Input, Modal, Notice, ugx } from "../ui";
 
-const blankLine = { product_id: "", expiry_date: "", quantity: "", unit_cost: "" };
+const blankLine = { product_id: "", batch_no: "", expiry_date: "", quantity: "", unit_cost: "" };
 
 export default function ReceivePurchaseModal({ onClose, onDone }) {
   const [products, setProducts] = useState([]);
@@ -20,7 +20,7 @@ export default function ReceivePurchaseModal({ onClose, onDone }) {
     e.preventDefault(); setErr(""); setBusy(true);
     try {
       await api.post("/pharmacy/purchases", { supplier_id: f.supplier_id ? Number(f.supplier_id) : null, supplier_invoice: f.supplier_invoice || null, notes: f.notes || null, pay_from_wallet: f.pay_from_wallet === "yes",
-        lines: valid.map((l) => ({ product_id: Number(l.product_id), expiry_date: l.expiry_date || null, quantity: Number(l.quantity), unit_cost: Number(l.unit_cost || 0) })) });
+        lines: valid.map((l) => ({ product_id: Number(l.product_id), batch_no: l.batch_no.trim(), expiry_date: l.expiry_date || null, quantity: Number(l.quantity), unit_cost: Number(l.unit_cost || 0) })) });
       onDone();
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
@@ -31,11 +31,12 @@ export default function ReceivePurchaseModal({ onClose, onDone }) {
           <Input label="Supplier"><select className="input" value={f.supplier_id} onChange={(e) => setF({ ...f, supplier_id: e.target.value })}><option value="">No supplier recorded</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Input>
           <Input label="Supplier's invoice number" value={f.supplier_invoice} onChange={(e) => setF({ ...f, supplier_invoice: e.target.value })} />
         </div>
-        <p className="group-title">Items received <span className="sub">(batch numbers are generated automatically)</span></p>
+        <p className="group-title">Items received <span className="sub">(type the batch number and expiry date from the pack)</span></p>
         {lines.map((l, i) => (
           <div className="line pline" key={i}>
             <select className="input" style={{ flex: "2 1 200px" }} value={l.product_id} onChange={(e) => upd(i, "product_id", e.target.value)}><option value="">Choose a product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            <input className="input" type="date" title="Expiry date" value={l.expiry_date} onChange={(e) => upd(i, "expiry_date", e.target.value)} />
+            <input className="input" placeholder="Batch no." required value={l.batch_no} onChange={(e) => upd(i, "batch_no", e.target.value)} />
+            <input className="input" type="date" title="Expiry date" required value={l.expiry_date} onChange={(e) => upd(i, "expiry_date", e.target.value)} />
             <input className="input" type="number" min="0" step="any" placeholder="Qty" value={l.quantity} onChange={(e) => upd(i, "quantity", e.target.value)} />
             <input className="input" type="number" min="0" step="any" placeholder="Unit cost" value={l.unit_cost} onChange={(e) => upd(i, "unit_cost", e.target.value)} />
           </div>))}

@@ -540,6 +540,7 @@ class Product(Base):
     unit = Column(String(30))
     sku = Column(String(60))
     reorder_level = Column(Float)
+    wholesale_price = Column(Float)                 # the price for a wholesale sale; selling_price is the retail price
     selling_price = Column(Float, default=0)
     prescription_required = Column(Boolean, default=False)
     medicine_code = Column(String(20), index=True)     # unique medicine code, made automatically: MED-000001
@@ -623,6 +624,7 @@ class Sale(Base):
     subtotal = Column(Float, default=0)
     discount = Column(Float, default=0)
     total = Column(Float, default=0)
+    price_type = Column(String(10), default="retail")      # retail | wholesale: which price list the whole sale used
     payment_method = Column(String(20))
     amount_paid = Column(Float, default=0)
     change_given = Column(Float, default=0)

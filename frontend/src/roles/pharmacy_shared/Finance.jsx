@@ -15,7 +15,7 @@ export default function Finance() {
       {admin && <TabBar value={tab} onChange={setTab} tabs={[["day", "Daily takings"], ["debts", "Customer debts"], ["suppliers", "Supplier payments"], ["history", "Cash reconciliations"]]} />}
       {tab === "day" && <Day admin={admin} />}
       {admin && tab === "debts" && <Debts />}
-      {admin && tab === "suppliers" && <Suppliers />}
+      {admitodayn && tab === "suppliers" && <Suppliers />}
       {admin && tab === "history" && <History />}
     </>
   );

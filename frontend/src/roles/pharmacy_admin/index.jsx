@@ -7,8 +7,6 @@ import Suppliers from "./Suppliers";
 import Purchases from "./Purchases";
 import Categories from "./Categories";
 import Records from "./Records";
-import Customers from "../pharmacy_shared/Customers";
-import Prescriptions from "../pharmacy_shared/Prescriptions";
 import Returns from "../pharmacy_shared/Returns";
 import StockCount from "../pharmacy_shared/StockCount";
 import StockControl from "../pharmacy_shared/StockControl";
@@ -41,8 +39,6 @@ export default {
     { to: "/app/stock-count", label: "Stock count", icon: "ClipboardCheck", module: "stocktake" },
     { to: "/app/suppliers", label: "Suppliers", icon: "Truck", module: "suppliers" },
     { to: "/app/purchases", label: "Purchases", icon: "PackagePlus", module: "purchases" },
-    { to: "/app/customers", label: "Customers", icon: "Users", module: "customers" },
-    { to: "/app/prescriptions", label: "Prescriptions", icon: "FileText", module: "prescriptions" },
     { to: "/app/returns", label: "Returns & refunds", icon: "Undo2", module: "returns" },
     { to: "/app/reports", label: "Reports", icon: "TrendingUp", module: "sales" },
     { to: "/app/records", label: "Records", icon: "BookOpen", module: "sales" },
@@ -62,7 +58,7 @@ export default {
   routes: [
     { index: true, element: <Dashboard /> }, { path: "sell", element: <Sell /> }, { path: "sales", element: <Sales /> }, { path: "products", element: <Products /> },
     { path: "categories", element: <Categories /> }, { path: "expiry", element: <Expiry /> }, { path: "stock-control", element: <StockControl /> }, { path: "stock-count", element: <StockCount /> },
-    { path: "customers", element: <Customers /> }, { path: "prescriptions", element: <Prescriptions /> }, { path: "returns", element: <Returns /> }, { path: "records", element: <Records /> }, { path: "finance", element: <Finance /> }, { path: "registers", element: <Registers /> }, { path: "suppliers", element: <Suppliers /> }, { path: "purchases", element: <Purchases /> }, { path: "reports", element: <Reports /> },
+    { path: "returns", element: <Returns /> }, { path: "records", element: <Records /> }, { path: "finance", element: <Finance /> }, { path: "registers", element: <Registers /> }, { path: "suppliers", element: <Suppliers /> }, { path: "purchases", element: <Purchases /> }, { path: "reports", element: <Reports /> },
     { path: "expenses", element: <Expenses /> }, { path: "activity", element: <Activity /> }, { path: "staff", element: <Staff /> }, { path: "subscription", element: <Subscription /> },
     { path: "stamp", element: <Stamp /> }, { path: "qr", element: <QrPage /> }, { path: "public", element: <PublicPage /> }, { path: "settings", element: <Settings /> }, { path: "wallet", element: <Wallet /> }, { path: "account", element: <Account /> },
   ],
