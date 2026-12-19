@@ -26,8 +26,6 @@ DEFAULT_ABOUT = {
     ],
     "clinics_intro": "Browse the clinics and pharmacies on ClinicPro. Open one to see its services, photos, locations and videos.",
     "features": [
-        {"heading": "Clinic", "text": "Admin, doctor, nurse, lab technician and pharmacist, with the patient journey from doctor to laboratory to pharmacy, one combined bill and one case file for every patient."},
-        {"heading": "Pharmacy", "text": "Point of sale, batch and expiry tracking, suppliers and purchases, prescription control, wallet and sales reports."},
     ],
 }
 
