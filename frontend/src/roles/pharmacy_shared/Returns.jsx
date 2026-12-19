@@ -25,7 +25,7 @@ export default function Returns() {
   const pending = rows.filter((r) => r.status === "awaiting_approval").length;
   return (
     <>
-      <PageHead title="Returns and refunds" sub="A returned medicine goes back into stock only if it passes inspection and the admin approves. Damaged or expired returns are never put back on the shelf.">
+      <PageHead title="Returns and refunds" >
         <button className="btn primary" onClick={() => setModal({ type: "new" })}><Plus size={16} />{admin ? "Record a return" : "Request a return"}</button></PageHead>
       {m.view}
       {admin && pending > 0 && <Notice>{pending} return{pending > 1 ? "s are" : " is"} waiting for your approval.</Notice>}

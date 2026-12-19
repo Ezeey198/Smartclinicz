@@ -80,7 +80,7 @@ export default function Sell() {
 
   return (
     <>
-      <PageHead title="Sell" sub="Choose the price list, search for a product or scan its barcode, build the sale, take payment and print the receipt. Stock goes down automatically, oldest expiry first." />
+      <PageHead title="Sell"/>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="pos">
         <div className="panel">

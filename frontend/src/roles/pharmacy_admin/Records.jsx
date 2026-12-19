@@ -22,7 +22,7 @@ export default function Records() {
   const preset = (days) => { const e = new Date(); const s = new Date(); s.setDate(e.getDate() - days + 1); setRange({ start: s.toISOString().slice(0, 10), end: e.toISOString().slice(0, 10) }); };
   return (
     <>
-      <PageHead title="Records and reports" sub="Daily, weekly and monthly reports and every pharmacy register: sales, stock, expiry, purchases, refunds, discounts, expenses and profit.">
+      <PageHead title="Records and reports">
         <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button></PageHead>
       {err && <Notice tone="error">{err}</Notice>}
       <div className="row no-print" style={{ alignItems: "end", marginBottom: 12 }}>

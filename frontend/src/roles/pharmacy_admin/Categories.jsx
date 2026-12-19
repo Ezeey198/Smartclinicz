@@ -14,7 +14,7 @@ export default function Categories() {
   if (!rows) return <Spinner />;
   return (
     <>
-      <PageHead title="Medicine categories" sub="Group medicines (antibiotics, analgesics, vitamins…). Categories appear when you add or edit a product."><button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />Add category</button></PageHead>
+      <PageHead title="Medicine categories"><button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />Add category</button></PageHead>
       {m.view}
       <div className="panel">{rows.length === 0 ? <Empty text="No categories yet. Add the first one, then choose it on your products." /> : (
         <table className="table"><thead><tr><th>Category</th><th>Description</th><th>Products</th><th /></tr></thead>

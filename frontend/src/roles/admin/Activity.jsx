@@ -35,7 +35,7 @@ export default function Activity() {
   const shown = data.items.filter((a) => (mod === "all" || a.module === mod) && `${a.user_name} ${a.summary}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <PageHead title="Alerts and activity" sub="Everything done in your clinic: who did it, when, and the details. New items are highlighted." />
+      <PageHead title="Alerts and activity" />
       <div className="toolbar">
         <input className="input search" placeholder="Search by person or action" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input" value={mod} onChange={(e) => setMod(e.target.value)}><option value="all">All areas</option>{mods.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>

@@ -14,7 +14,6 @@ export default function Products() {
   return (
     <>
       <DataPage key={k} module="products" endpoint="/pharmacy/stock" title="Products" single="product" createLabel="Add product" empty="No products yet. Add the first product, then add its stock. Every product gets its own medicine code automatically."
-        sub="Every registered medicine with its code, price and stock. Stock is kept in batches with expiry dates, and the oldest batch is sold first. A medicine must be registered here before it can be stocked."
         columns={productColumns} fields={productFieldsFor(cats)}
         rowActions={(r) => [{ label: "Add stock", tone: "primary", onClick: () => setAdd(r) }, { label: "Batches", onClick: () => setView(r) }, { label: "Stock card", onClick: () => setCard(r) }]} />
       {add && <AddBatchModal product={add} onClose={() => setAdd(null)} onDone={() => { setAdd(null); setK(k + 1); }} />}

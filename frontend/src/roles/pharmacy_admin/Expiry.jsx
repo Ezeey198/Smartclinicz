@@ -21,7 +21,7 @@ export default function Expiry() {
   );
   return (
     <>
-      <PageHead title="Expiry" sub="Expired stock cannot be sold. Write it off once it is removed from the shelves." />
+      <PageHead title="Expiry" />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <h3 className="section" style={{ marginTop: 0 }}>Expired ({d.expired.length})</h3>{table(d.expired, true)}
       <h3 className="section">Expiring within 90 days ({d.soon.length})</h3>{table(d.soon, false)}

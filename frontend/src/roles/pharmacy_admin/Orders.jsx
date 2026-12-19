@@ -16,7 +16,7 @@ export default function Orders() {
   if (!rows) return <Spinner />;
   return (
     <>
-      <PageHead title="Purchase orders" sub="Order medicines from a supplier. When the delivery arrives, check it line by line (quantity, batch number and expiry date); the stock goes in then.">
+      <PageHead title="Purchase orders">
         <button className="btn primary" onClick={() => setModal({ type: "new" })}><Plus size={16} />New order</button></PageHead>
       {m.view}
       <div className="panel">{rows.length === 0 ? <Empty text="No purchase orders yet." /> : (

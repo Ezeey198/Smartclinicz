@@ -13,7 +13,7 @@ export default function Reports() {
   const cells = [["Sold", ugx(d.revenue)], ["Cost of goods", ugx(d.cost_of_goods)], ["Gross profit", ugx(d.gross_profit)], ["Sales", d.sales], ["Average sale", ugx(d.average_sale)], ["Items sold", d.items_sold]];
   return (
     <>
-      <PageHead title="Reports" sub="Sales, profit and what sells best.">
+      <PageHead title="Reports" >
         <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></PageHead>
       <div className="strip">{cells.map(([l, n]) => <div key={l} className="strip-item"><b>{n}</b><span>{l}</span></div>)}</div>
       <h3 className="section">Sales by day</h3>

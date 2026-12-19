@@ -36,7 +36,7 @@ export default function StockCount() {
   const diffs = open ? open.lines.filter((l) => l.counted_qty != null && l.variance !== 0).length : 0;
   return (
     <>
-      <PageHead title="Stock count" sub="Count what is physically on the shelf and enter it. The system shows the difference from what it expects; the admin approves the count to correct stock." />
+      <PageHead title="Stock count"/>
       {m.view}
       {!open ? (
         <div className="panel pad">

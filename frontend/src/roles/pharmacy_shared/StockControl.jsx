@@ -18,7 +18,7 @@ export default function StockControl() {
   const shown = batches.filter((b) => (tab === "held" ? (b.status || "usable") !== "usable" : tab === "expired" ? b.expired : true)).filter((b) => `${b.product_name} ${b.stock_no} ${b.batch_no || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <PageHead title="Stock control" sub="Expired, recalled, damaged or quarantined medicine must be separated from usable stock. Held and expired batches are never sold." />
+      <PageHead title="Stock control"/>
       {m.view}
       <TabBar value={tab} onChange={setTab} tabs={[["batches", "All batches"], ["expired", "Expired", batches.filter((b) => b.expired).length], ["held", "Quarantine and recall", held.length], ["disposals", "Disposal register"]]} />
       {tab !== "disposals" ? (
