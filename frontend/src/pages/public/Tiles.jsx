@@ -112,7 +112,7 @@ export default function Tiles({ photos: first_photos, videos: first_videos, dist
         const kind = t < 2 ? "photo" : "video";
         return setup.first[t]
           ? <SlidingTile key={`${t}-${setup.key}`} id={t} kind={kind} bus={setup.bus} start={setup.first[t]} startAfter={t * 1500} onLoaded={loaded(t)} />
-          : <div key={t} className="tile tile-empty"><ImageOff size={28} /><span>{kind === "photo" ? "No photos from your district yet" : "No videos from your district yet"}</span></div>;
+          : <div key={t} className="tile tile-empty"><ImageOff size={28} /><span>{kind === "photo" ? "No photos from your district yet" : "loading"}</span></div>;
       })}
     </div>
   );
