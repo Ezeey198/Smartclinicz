@@ -54,7 +54,7 @@ export default function Home() {
           </section>
         </>
       )}
-      {!shown && <div className="landing-loader" role="status" aria-live="polite"><span className="spin" /><b>{data ? "Loading your district…" : "Finding your district…"}</b></div>}
+      {!shown && <div className="landing-loader" role="status" aria-live="polite"><span className="spin" /><b>{data ? "Loading your district…" : "loading…"}</b></div>}
     </div>
   );
 }
