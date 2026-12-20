@@ -391,6 +391,8 @@ def dashboard(user: User = Depends(clinic_member), db: Session = Depends(get_db)
     if user.role == "admin":
         out["staff"] = count(User)
         out["staff_pending"] = count(User, User.is_active.is_(False))
+    from ..opsflow import dashboard_numbers
+    out.update(dashboard_numbers(db, user))
     if can("labwork") or can("clinical"):          # the doctor's and the laboratory's own numbers: lab workflow stages, critical results, follow-ups due
         from .labwork import dashboard_extra as lab_numbers
         out.update(lab_numbers(db, user))

@@ -9,8 +9,9 @@ from ..database import get_db
 from ..deps import module_guard
 from .. import flow
 from ..models import (Appointment, CaseCharge, CaseEvent, Encounter, Expense, ImagingOrder, InventoryItem, Invoice, LabOrder, LeaveRequest, Patient, Prescription,
-                      SalaryPayment, SaleLine, ServicePrice, StockBatch, Supplier, Product, User, Visit)
+                      SalaryPayment, SaleLine, ServicePrice, StockBatch, Supplier, Product, User, Visit, BankAccount)
 from ..pricing import charger, pay_gate
+from ..opsflow import queue_on_checkin, triage_alert
 from ..wallet import wallet_post
 
 
@@ -68,9 +69,17 @@ def make_router(module, model, fields, required=(), author=None, number=None, ho
         invs = {i.id: i for i in db.query(Invoice).filter(Invoice.clinic_id == user.clinic_id, Invoice.id.in_(iids))} if iids else {}
         eids = {x.encounter_id for x in rows if getattr(x, "encounter_id", None)}
         cases = {e.id: e.case_no for e in db.query(Encounter).filter(Encounter.clinic_id == user.clinic_id, Encounter.id.in_(eids))} if eids else {}
+        suids = {x.supplier_id for x in rows if getattr(x, "supplier_id", None)}
+        sups = {u.id: u.name for u in db.query(Supplier).filter(Supplier.clinic_id == user.clinic_id, Supplier.id.in_(suids))} if suids else {}
+        bids = {x.bank_account_id for x in rows if getattr(x, "bank_account_id", None)}
+        banks = {b.id: b.name for b in db.query(BankAccount).filter(BankAccount.clinic_id == user.clinic_id, BankAccount.id.in_(bids))} if bids else {}
         res = []
         for x in rows:
             d = ser(x)
+            if d.get("supplier_id") in sups:
+                d["supplier_name"] = sups[d["supplier_id"]]
+            if d.get("bank_account_id") in banks:
+                d["bank_name"] = banks[d["bank_account_id"]]
             if d.get("encounter_id") in cases:
                 d["case_no"] = cases[d["encounter_id"]]
             if "patient_id" in d:
@@ -312,11 +321,11 @@ routers = [
     make_router("appointments", Appointment,
                 {"patient_id": "int", "doctor_name": "str", "scheduled_at": "str", "reason": "str", "status": "str"},
                 required=["patient_id", "scheduled_at"], noun="appointment",
-                after_create=charger("consultation", _none, "Consultation fee"), gate=pay_gate({"checked_in"}, "check-in")),
+                after_create=charger("consultation", _none, "Consultation fee"), gate=pay_gate({"checked_in"}, "check-in"), after_update=queue_on_checkin),
     make_router("visits", Visit,
-                {"patient_id": "int", "temperature": "str", "blood_pressure": "str", "pulse": "str", "weight": "str",
-                 "complaints": "str", "diagnosis": "str", "treatment_notes": "str"},
-                required=["patient_id"], author="recorded_by", noun="consultation record"),
+                {"patient_id": "int", "temperature": "str", "blood_pressure": "str", "pulse": "str", "weight": "str", "height": "str", "respiratory_rate": "str",
+                 "oxygen_saturation": "str", "triage_level": "str", "complaints": "str", "diagnosis": "str", "treatment_notes": "str"},
+                required=["patient_id"], author="recorded_by", noun="consultation record", after_create=triage_alert),
     make_router("lab", LabOrder,
                 {"patient_id": "int", "test_name": "str", "notes": "str", "priority": "str", "result": "str", "status": "str", "fee": "float"},
                 required=["patient_id", "test_name"], author="requested_by", noun="lab request",

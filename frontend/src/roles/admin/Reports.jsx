@@ -1,1 +1,1 @@
-export { default } from "../accountant/Reports";
+export { Reports as default } from "../accountant/Finance";

@@ -126,6 +126,15 @@ if _records:
     for _r in _records.routers:
         app.include_router(_r, prefix="/api")
 
+_ops = _load("ops")                    # nurse, reception and accounting records
+if _ops:
+    for _r in _ops.routers:
+        app.include_router(_r, prefix="/api")
+    app.include_router(_ops.router, prefix="/api")
+_fin = _load("finops")                 # cashbook, receivables, payables, budgets, statements and financial reports
+if _fin:
+    app.include_router(_fin.router, prefix="/api")
+
 _uploads = _load("public_uploads")      # photo and video uploads need the python-multipart package
 if _uploads:
     app.include_router(_uploads.router, prefix="/api")

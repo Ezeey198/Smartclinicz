@@ -39,11 +39,13 @@ export const visitFields = [
   { name: "patient_id", label: "Patient", type: "patient", required: true, full: true },
   { name: "temperature", label: "Temperature (°C)" }, { name: "blood_pressure", label: "Blood pressure" },
   { name: "pulse", label: "Pulse (bpm)" }, { name: "weight", label: "Weight (kg)" },
+  { name: "height", label: "Height (cm)" }, { name: "respiratory_rate", label: "Respiratory rate (breaths/min)" }, { name: "oxygen_saturation", label: "Oxygen saturation (%)" },
+  { name: "triage_level", label: "Triage urgency", type: "select", options: [{ value: "emergency", label: "Emergency (see now)" }, { value: "urgent", label: "Urgent" }, { value: "semi_urgent", label: "Semi-urgent" }, { value: "routine", label: "Routine" }] },
   { name: "complaints", label: "Presenting complaints", type: "textarea", full: true },
   { name: "diagnosis", label: "Diagnosis", type: "textarea", full: true },
   { name: "treatment_notes", label: "Treatment notes", type: "textarea", full: true },
 ];
-export const vitalsFields = by(visitFields, ["patient_id", "temperature", "blood_pressure", "pulse", "weight", "complaints"]);
+export const vitalsFields = by(visitFields, ["patient_id", "temperature", "blood_pressure", "pulse", "weight", "height", "respiratory_rate", "oxygen_saturation", "triage_level", "complaints"]);
 export const visitColumns = [
   { key: "created_at", label: "Date", type: "date" }, { key: "patient_name", label: "Patient", strong: true },
   { key: "complaints", label: "Complaints" }, { key: "diagnosis", label: "Diagnosis" }, { key: "recorded_by", label: "Recorded by" },
@@ -51,7 +53,9 @@ export const visitColumns = [
 export const vitalsColumns = [
   { key: "created_at", label: "Date", type: "date" }, { key: "patient_name", label: "Patient", strong: true },
   { key: "temperature", label: "Temp" }, { key: "blood_pressure", label: "BP" }, { key: "pulse", label: "Pulse" },
-  { key: "weight", label: "Weight" }, { key: "recorded_by", label: "Recorded by" },
+  { key: "weight", label: "Weight" }, { key: "respiratory_rate", label: "Resp." }, { key: "oxygen_saturation", label: "SpO₂" },
+  { key: "triage_level", label: "Triage", render: (r) => (r.triage_level ? <Pill tone={{ emergency: "coral", urgent: "amber", semi_urgent: "blue" }[r.triage_level] || "gray"}>{r.triage_level.replace("_", " ")}</Pill> : "") },
+  { key: "recorded_by", label: "Recorded by" },
 ];
 
 export const LAB_STATUS = ["requested", "in_progress", "completed"];

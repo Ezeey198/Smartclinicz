@@ -394,3 +394,21 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media print { body, .main, .shell { background: #fff !important; } .qr-layout { display: block; } .qr-sheet { border: 0; box-shadow: none; margin: 0 auto; padding-top: 12mm; } .qr-art { width: 120mm; } .qr-sheet h2 { font-size: 34px; } .qr-url { font-size: 18px; } .qr-help { font-size: 15px; color: #333; } }
 .qr-layout .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .qr-layout .check input[type="radio"] { margin: 0; }
 .qr-sheet .clinic-brand { justify-content: center; max-width: 100%; } .qr-sheet .clinic-brand .brand-name { text-align: left; font-size: 20px; }
+
+/* ---------- printable and downloadable reports ---------- */
+.print-only { display: none; }
+.export-bar { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.print-head h2 { margin: 0; font-size: 20px; } .print-head h3 { margin: 4px 0; font-size: 16px; } .print-head p { margin: 2px 0; font-size: 12px; color: #555; }
+@media print { .print-only { display: block; margin-bottom: 12px; } .toolbar, .tabs-line, .row-actions, .modal, .overlay { display: none !important; } .table th:last-child, .table td:last-child.row-actions { display: none; } }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal .dow { font-size: 12px; font-weight: 700; text-align: center; color: var(--muted, #667); padding: 4px 0; }
+.cal .day { min-height: 92px; border: 1px solid var(--line, #dde3e8); border-radius: 10px; padding: 6px; background: var(--card, #fff); cursor: pointer; text-align: left; font: inherit; color: inherit; display: block; }
+.cal .day.out { opacity: .45; } .cal .day.today { border-color: var(--brand, #0e7c86); box-shadow: 0 0 0 1px var(--brand, #0e7c86) inset; } .cal .day.on { background: rgba(14,124,134,.09); }
+.cal .day b { font-size: 13px; } .cal .day .chip { display: block; font-size: 11px; margin-top: 3px; padding: 1px 5px; border-radius: 6px; background: rgba(14,124,134,.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal .day .chip.done { background: rgba(60,160,90,.16); } .cal .day .chip.cancel { background: rgba(220,90,70,.15); text-decoration: line-through; }
+.cal .day .more { font-size: 11px; color: var(--muted, #667); margin-top: 2px; display: block; }
+.cal-nav { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; } .cal-nav h3 { margin: 0; min-width: 160px; text-align: center; }
+.range-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0 14px; } .range-bar label { display: grid; gap: 3px; font-size: 12px; color: var(--muted, #667); }
+.stack-gap > * + * { margin-top: 14px; }
+.meter { height: 8px; border-radius: 6px; background: rgba(0,0,0,.08); overflow: hidden; min-width: 90px; } .meter i { display: block; height: 100%; background: #0e7c86; } .meter.over i { background: #d9573f; }
+.neg { color: #c0392b; } .pos { color: #2a8a4a; }

@@ -8,6 +8,7 @@ import DocumentModal from "./DocumentModal";
 import FormModal from "./FormModal";
 import { STAMPERS } from "../config/documents";
 import { canStampDoc, isClinicAdmin } from "../access";
+import { ExportBar, PrintHeader } from "./exportTools";
 
 function cell(col, row) {
   if (col.render) return col.render(row);
@@ -21,7 +22,7 @@ function cell(col, row) {
 }
 
 export default function DataPage({ module, endpoint, title, sub, single, empty, columns, fields, tabs, statuses, canCreate = true,
-  readOnly = false, noEdit = false, createLabel, defaults, rowActions, docBuilder }) {
+  readOnly = false, noEdit = false, createLabel, defaults, rowActions, docBuilder, extra, exportName }) {
   const { user } = useAuth();
   const level = user.modules?.[module];
   const canWrite = level === "write" && !readOnly;
@@ -42,6 +43,9 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
     if (types.has("patient")) fill("patients", "/patients");
     if (types.has("doctor")) fill("doctors", "/clinic/staff?role=doctor");
     if (types.has("staff")) fill("staff", "/clinic/staff");
+    // A field can name where its choices come from: source = { url, value, label(row), filter(row) }.
+    (fields || []).filter((f) => f.source).forEach((f) => api.get(f.source.url).then((r) => setLists((l) => ({ ...l,
+      [f.name]: r.data.filter(f.source.filter || (() => true)).map((x) => ({ value: x[f.source.value || "id"], label: f.source.label(x) })) }))).catch(() => {}));
   }, []);
 
   const patch = async (row, body, ok = "Updated.") => {
@@ -57,8 +61,11 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
   return (
     <>
       <PageHead title={title} sub={sub}>
+        {extra}
+        <ExportBar name={exportName || module} small getCsv={() => ({ header: columns.map((c) => c.label), rows: shown.map((r) => columns.map((c) => (c.csv ? c.csv(r) : r[c.key]))) })} />
         {canWrite && canCreate && <button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />{createLabel || `New ${single}`}</button>}
       </PageHead>
+      <PrintHeader title={title} sub={sub} />
       {!canWrite && !readOnly && <Notice>Your role can view this page but not change it.</Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {tabs && (

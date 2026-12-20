@@ -1,10 +1,9 @@
 import DataPage from "../../components/DataPage";
-import { DOCS } from "../../config/documents";
-import { APPT_STATUS, apptColumns, apptFields } from "../../config/schemas";
+import { APPT_STATUS, apptColumns } from "../../config/schemas";
 
+// The nurse sees today's appointments and who has checked in. Booking and checking in is the front desk's work; the nurse receives patients from the queue.
 export default function Appointments() {
-  return <DataPage docBuilder={DOCS.appointment_slip} module="appointments" title="Patient check-in" single="appointment" empty="No appointments yet."
-    sub="Check patients in as they arrive." columns={apptColumns} fields={apptFields} statuses={APPT_STATUS}
-    tabs={[{ key: "wait", label: "Expected", filter: (r) => r.status === "scheduled" }, { key: "in", label: "Checked in", filter: (r) => r.status === "checked_in" }, { key: "all", label: "All", filter: () => true }]}
-    rowActions={(r, { patch }) => r.status === "scheduled" ? [{ label: "Check in", tone: "primary", onClick: () => patch(r, { status: "checked_in" }, "Patient checked in.") }] : []} />;
+  return <DataPage module="appointments" title="Appointments and check-ins" single="appointment" readOnly empty="No appointments yet."
+    sub="View only: who is expected and who has checked in." columns={apptColumns} statuses={APPT_STATUS}
+    tabs={[{ key: "in", label: "Checked in", filter: (r) => r.status === "checked_in" }, { key: "wait", label: "Expected", filter: (r) => r.status === "scheduled" }, { key: "all", label: "All", filter: () => true }]} />;
 }

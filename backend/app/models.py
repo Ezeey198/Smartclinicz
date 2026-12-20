@@ -173,6 +173,10 @@ class Visit(Base):
     complaints = Column(Text)
     diagnosis = Column(Text)
     treatment_notes = Column(Text)
+    height = Column(String(20))                        # more triage and vital signs
+    respiratory_rate = Column(String(20))
+    oxygen_saturation = Column(String(20))
+    triage_level = Column(String(20))                  # emergency | urgent | semi_urgent | routine
     recorded_by = Column(String(150))
     created_at = Column(DateTime, default=now)
 
@@ -362,6 +366,9 @@ class Payment(Base):
     method = Column(String(30))
     reference = Column(String(80))                     # transaction reference (mobile money, card slip...)
     received_by = Column(String(150))
+    verified = Column(Boolean, default=False)          # the accountant checked this payment against the money received
+    verified_by = Column(String(150))
+    verified_at = Column(DateTime)
     created_at = Column(DateTime, default=now)
 
 
@@ -1221,3 +1228,75 @@ class LabIncident(Base):
     reported_by = Column(String(150))
     closed_by = Column(String(150))
     created_at = Column(DateTime, default=now)
+
+
+
+# ====================================================================================================================
+# Records of the nurse, the receptionist and the accountant. Each is a real table (so reports can add them up), built by one helper
+# because they share the same bones: the clinic, an optional patient, who recorded it and when.
+# ====================================================================================================================
+def _record_table(name, table, cols, patient=True, author="recorded_by"):
+    attrs = {"__tablename__": table, "id": Column(Integer, primary_key=True), "clinic_id": _cid()}
+    if patient:
+        attrs["patient_id"] = Column(Integer, ForeignKey("patients.id"), index=True)
+        attrs["encounter_id"] = Column(Integer, index=True)
+    attrs.update(cols)
+    attrs[author] = Column(String(150))
+    attrs["created_at"] = Column(DateTime, default=now)
+    return type(name, (Base,), attrs)
+
+
+S = lambda n: Column(String(n))
+
+# ---- nurse
+NursingAssessment = _record_table("NursingAssessment", "nursing_assessments", {
+    "complaints": Column(Text), "general_condition": S(80), "consciousness": S(40), "pain_score": S(10), "mobility": S(60), "skin": S(120),
+    "nursing_diagnosis": Column(Text), "care_plan": Column(Text), "notes": Column(Text)})
+MedAdmin = _record_table("MedAdmin", "med_administrations", {
+    "prescription_id": Column(Integer), "drug": S(200), "dose": S(80), "route": S(40), "scheduled_time": S(30), "given_at": S(30),
+    "status": Column(String(20), default="given"), "reason": Column(Text), "notes": Column(Text)})                # given | withheld | refused | delayed
+Injection = _record_table("Injection", "injections", {
+    "kind": Column(String(20), default="injection"), "name": S(200), "dose": S(80), "route": S(40), "site": S(60), "batch_no": S(60), "expiry": S(20),
+    "given_at": S(30), "next_due": S(20), "status": Column(String(20), default="given"), "notes": Column(Text)})   # injection | vaccination
+WoundCare = _record_table("WoundCare", "wound_care", {
+    "wound_site": S(120), "wound_type": S(80), "size": S(60), "appearance": Column(Text), "dressing": S(160), "procedure_notes": Column(Text),
+    "next_dressing": S(20), "status": Column(String(20), default="dressed")})
+NurseProcedure = _record_table("NurseProcedure", "nurse_procedures", {
+    "procedure_name": S(200), "details": Column(Text), "outcome": Column(Text), "authorized_by": S(150), "status": Column(String(20), default="done")})
+NurseSpecimen = _record_table("NurseSpecimen", "nurse_specimens", {
+    "specimen_type": S(80), "test_requested": S(200), "container_label": S(80), "collected_at": S(30), "lab_order_id": Column(Integer),
+    "status": Column(String(20), default="collected"), "notes": Column(Text)})                                  # collected | sent_to_lab | rejected
+NursingNote = _record_table("NursingNote", "nursing_notes", {
+    "kind": Column(String(20), default="progress"), "note": Column(Text), "follow_up_date": S(20), "follow_up_done": Column(Boolean, default=False)})  # progress | response | education | emergency | follow_up
+
+# ---- reception
+QueueEntry = _record_table("QueueEntry", "queue_entries", {
+    "queue_no": S(20), "queue_date": S(10), "department": Column(String(30), default="triage"), "priority": Column(String(20), default="normal"),
+    "status": Column(String(20), default="waiting"), "notes": S(300), "called_at": Column(DateTime), "called_by": S(150)}, author="added_by")   # waiting | called | in_service | done | left
+Complaint = _record_table("Complaint", "patient_complaints", {
+    "complainant": S(150), "channel": S(40), "subject": S(200), "details": Column(Text), "status": Column(String(20), default="open"),
+    "resolution": Column(Text), "resolved_by": S(150), "resolved_at": Column(DateTime)})                          # open | investigating | resolved | closed
+ExitRecord = _record_table("ExitRecord", "exit_records", {
+    "exit_time": S(30), "instructions": Column(Text), "follow_up_date": S(20), "follow_up_reason": S(200), "appointment_id": Column(Integer),
+    "status": Column(String(20), default="exited")})
+
+# ---- accounting (no patient)
+SupplierBill = _record_table("SupplierBill", "supplier_bills", {
+    "supplier_id": Column(Integer, index=True), "bill_no": S(60), "description": S(300), "bill_date": S(20), "due_date": S(20),
+    "amount": Column(Float, default=0), "paid": Column(Float, default=0), "status": Column(String(20), default="unpaid")}, patient=False)
+BankAccount = _record_table("BankAccount", "bank_accounts", {
+    "name": S(150), "bank": S(150), "account_no": S(60), "currency": Column(String(10), default="UGX"), "opening_balance": Column(Float, default=0),
+    "status": Column(String(20), default="active")}, patient=False)
+BankEntry = _record_table("BankEntry", "bank_entries", {
+    "bank_account_id": Column(Integer, index=True), "entry_date": S(20), "description": S(300), "reference": S(80),
+    "money_in": Column(Float, default=0), "money_out": Column(Float, default=0), "reconciled": Column(Boolean, default=False),
+    "reconciled_by": S(150), "reconciled_at": Column(DateTime)}, patient=False)
+Budget = _record_table("Budget", "budgets", {
+    "category": S(80), "period": S(10), "amount": Column(Float, default=0), "notes": S(300)}, patient=False)
+Refund = _record_table("Refund", "refunds", {
+    "invoice_id": Column(Integer, index=True), "amount": Column(Float, default=0), "method": Column(String(30), default="cash"), "reason": Column(Text),
+    "status": Column(String(20), default="requested"), "decided_by": S(150), "processed_by": S(150), "processed_at": Column(DateTime)})   # requested | approved | rejected | paid
+PayrollSheet = _record_table("PayrollSheet", "payroll_sheets", {
+    "staff_id": Column(Integer, ForeignKey("users.id"), index=True), "month": S(10), "basic": Column(Float, default=0), "allowances": Column(Float, default=0),
+    "deductions": Column(Float, default=0), "net": Column(Float, default=0), "note": S(300), "status": Column(String(20), default="draft"),
+    "authorized_by": S(150), "salary_payment_id": Column(Integer)}, patient=False)                              # draft | authorized | paid

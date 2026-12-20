@@ -27,6 +27,7 @@ export default function FormModal({ module, single, fields, defaults = {}, row, 
       <select className="input" value={val} onChange={set(x.name)} required={required}>
         <option value="">{placeholder}</option>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>);
+    if (x.source) return pick(lists[x.name] || [], "Choose…", x.required);
     if (x.type === "select") return pick(x.options.map(opt), x.required ? "Choose…" : "", x.required);
     if (x.type === "patient") return pick(lists.patients.map((p) => ({ value: p.id, label: `${p.full_name} (${p.patient_no})` })), "Choose a patient…", true);
     if (x.type === "doctor") return pick(lists.doctors.map((d) => ({ value: d.full_name, label: d.full_name })), "Any doctor");

@@ -37,18 +37,21 @@ def enabled_roles(clinic):
         return PHARMACY_ROLES
     return DEFAULT_ROLES + extra_roles(clinic)
 _B = ["patients", "appointments", "visits", "lab", "pharmacy", "inventory", "billing", "prices", "accounts"]
-CLASS_MODULES = {"B": _B + ["cases", "clinical", "labwork"], "A": _B + ["imaging", "hr", "payroll", "clinical", "labwork"]}
+# Records kept by the nurse, the receptionist and the accountant (see routers/ops.py and routers/finops.py).
+OPS_MODULES = ["nursing_assess", "med_admin", "injections", "wound_care", "procedures", "specimens_nurse", "nursing_notes", "queue", "complaints", "referral_desk", "exits",
+               "suppliers", "supplier_bills", "bank_accounts", "bank_entries", "budgets", "refunds", "payroll_sheets", "my_activity", "reports_ops"]
+CLASS_MODULES = {"B": _B + ["cases", "clinical", "labwork"] + OPS_MODULES, "A": _B + ["imaging", "hr", "payroll", "clinical", "labwork"] + OPS_MODULES}
 CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "returns", "stocktake", "registers", "finance"]
 CLASS_NAMES = {"A": "Clinic", "B": "Clinic", "P": "Pharmacy"}   # shown to people; the clinic class itself is internal
 
 ROLE_DESC = {
     "admin": "Full control of the clinic: staff, prices, wallet, subscription and every module.",
     "doctor": "Examines and diagnoses patients, keeps their medical history, notes and treatment plans, requests lab tests and imaging, reads verified results and acknowledges critical ones, prescribes, refers, schedules follow-ups, discharges, and assigns nurses and beds.",
-    "nurse": "Cares for the patients the doctor assigns to them: vital signs, room and bed.",
+    "nurse": "Receives patients from reception or the queue, triages them, records vital signs and nursing assessments, gives prescribed medicines, injections and vaccinations, dresses wounds, collects specimens, monitors progress, educates patients and refers critical cases.",
     "lab_technician": "Accepts lab requests, collects, labels and receives specimens (rejecting unsuitable ones), performs tests, enters and verifies results, releases reports to the doctor, raises critical results, keeps quality control, equipment and incident records, and manages reagents and supplies.",
     "pharmacist": "Receives prescriptions, dispenses and sells medicines, does the billing, and manages pharmacy stock.",
-    "receptionist": "Receives the patient, records or finds the patient file, and assigns the patient to an available doctor.",
-    "accountant": "Receives the bill from the pharmacist, reviews payments, stamps and prints the final documents.",
+    "receptionist": "Welcomes and registers patients, manages appointments, check-in and the patient queue, coordinates referrals and discharge, sends reminders, handles complaints and prepares daily attendance reports.",
+    "accountant": "Bills patients, records and verifies payments, issues receipts, keeps the cashbook, expenses, bank accounts and reconciliation, supplier bills, payroll, budgets and refunds, and prepares financial statements and reports.",
     "radiologist": "Works like the lab technician for imaging: X-ray, ultrasound and scans requested by the doctor.",
     "pharmacy_seller": "Serves customers, sells approved medicines, takes payment, issues receipts, records prescriptions and customers, requests returns, checks stock and reports low stock, damage and incidents.",
 }
@@ -74,7 +77,7 @@ TOPUP_ROLES = ["admin", "accountant"]
 MODULE_ACCESS = {
     "patients": {"write": ["doctor", "nurse", "receptionist"],
                  "read": ["lab_technician", "pharmacist", "accountant", "radiologist"]},
-    "appointments": {"write": ["doctor", "nurse", "receptionist"], "read": []},
+    "appointments": {"write": ["doctor", "receptionist"], "read": ["nurse"]},   # the nurse can see appointments and check-ins; the front desk and the doctor change them
     "visits": {"write": ["doctor", "nurse"], "read": []},
     "lab": {"write": ["doctor", "lab_technician", "radiologist"], "read": ["nurse"]},
     "pharmacy": {"write": ["doctor", "pharmacist"], "read": ["nurse"]},
@@ -88,9 +91,32 @@ MODULE_ACCESS = {
     "cases": {"write": ["doctor", "pharmacist", "receptionist", "accountant"], "read": ["nurse", "lab_technician", "radiologist"]},   # the patient journey
     "clinical": {"write": ["doctor"], "read": ["nurse"]},                       # medical history, notes, diagnoses, treatment plans, referrals, follow-ups, discharge
     "labwork": {"write": ["lab_technician", "radiologist"], "read": ["doctor", "nurse"]},       # specimens, verification, quality control, equipment, incidents, lab reports
+    # nurse (clinical care)
+    "nursing_assess": {"write": ["nurse"], "read": ["doctor"]},
+    "med_admin": {"write": ["nurse"], "read": ["doctor", "pharmacist"]},
+    "injections": {"write": ["nurse"], "read": ["doctor"]},
+    "wound_care": {"write": ["nurse"], "read": ["doctor"]},
+    "procedures": {"write": ["nurse"], "read": ["doctor"]},
+    "specimens_nurse": {"write": ["nurse"], "read": ["doctor", "lab_technician"]},
+    "nursing_notes": {"write": ["nurse"], "read": ["doctor"]},
+    # reception
+    "queue": {"write": ["receptionist", "nurse", "doctor"], "read": ["lab_technician", "pharmacist", "accountant"]},
+    "complaints": {"write": ["receptionist"], "read": []},
+    "exits": {"write": ["receptionist"], "read": ["nurse", "doctor"]},
+    "referral_desk": {"write": ["nurse", "receptionist", "doctor"], "read": []},   # the nurse refers clinically; the receptionist arranges it administratively
+    # accounting
+    "suppliers": {"write": ["accountant"], "read": []},
+    "supplier_bills": {"write": ["accountant"], "read": []},
+    "bank_accounts": {"write": ["accountant"], "read": []},
+    "bank_entries": {"write": ["accountant"], "read": []},
+    "budgets": {"write": ["accountant"], "read": []},
+    "refunds": {"write": ["accountant"], "read": []},
+    "payroll_sheets": {"write": ["accountant"], "read": []},   # the accountant prepares and processes; only the clinic admin authorizes
+    # every staff member reads their own activity log; the report pages are for the roles that print them
+    "my_activity": {"write": [], "read": ["doctor", "nurse", "lab_technician", "pharmacist", "receptionist", "accountant", "radiologist"]},
+    "reports_ops": {"write": [], "read": ["nurse", "receptionist", "accountant"]},
     # pharmacies (class P)
     "products": {"write": [], "read": ["pharmacy_seller"]},
-    "suppliers": {"write": [], "read": []},
     "purchases": {"write": [], "read": []},
     "sales": {"write": ["pharmacy_seller"], "read": []},
     "returns": {"write": ["pharmacy_seller"], "read": []},            # the seller requests; only the admin approves refunds
