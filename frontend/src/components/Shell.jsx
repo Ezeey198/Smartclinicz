@@ -117,7 +117,7 @@ export default function Shell() {
         {isAdmin && !expired && user.clinic && sub?.state === "active" && <SubscriptionBanner />}
         <Routes>
           {routes.map((r) => (r.index ? <Route key="index" index element={r.element} /> : <Route key={r.path} path={r.path} element={r.element} />))}
-          <Route path="*" element={<Navigate to={base} replace />} />
+          <Route path="*" element={<Navigate to={taken.has("activity") ? `${base}/activity` : base} replace />} />
         </Routes>
       </main>
       </div>

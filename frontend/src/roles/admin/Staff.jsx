@@ -5,6 +5,7 @@ import { useAuth } from "../../auth";
 import { Empty, Notice, PageHead, Pill, Spinner } from "../../components/ui";
 import StaffForm from "./StaffForm";
 import RoleSettings from "./RoleSettings";
+import { Link } from "react-router-dom";
 
 const STATE = { active: ["green", "Active"], pending: ["amber", "Awaiting activation"], inactive: ["gray", "Deactivated"], locked: ["coral", "Locked"] };
 
@@ -27,7 +28,7 @@ export default function Staff() {
 
   return (
     <>
-      <PageHead title="Staff" sub="Create accounts for your team and choose their roles."><button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />Add staff member</button></PageHead>
+      <PageHead title="Staff" sub="Create accounts for your team and choose their roles."><div className="row" style={{ gap: 8, flexWrap: "wrap" }}>{user.modules?.hr && <Link className="btn ghost" to="/app/leave">Leave requests</Link>}{user.modules?.payroll && <Link className="btn ghost" to="/app/payroll">Salaries</Link>}<button className="btn primary" onClick={() => setEdit({})}><Plus size={16} />Add staff member</button></div></PageHead>
       <Notice>{cls === "P" ? "Pharmacy" : "Clinic"}: {roles.length} roles available. A person can hold more than one role and gets the combined sidebar. A person who types a wrong password three times is locked: you are alerted and can email them a link to set a new password.</Notice>
       <RoleSettings onChanged={loadRoles} />
       {msg && <Notice tone={msg.tone}>{msg.text}{msg.link && <> <a href={msg.link}>{msg.link}</a></>}</Notice>}

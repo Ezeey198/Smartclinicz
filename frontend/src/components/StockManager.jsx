@@ -301,7 +301,7 @@ function ItemModal({ item, data, categories, mode, canWrite, canStamp, onClose, 
 }
 
 // The clinic's stock records. mode: "all" (admin), "pharmacy" (pharmacist: everything except laboratory items) or "lab" (laboratory items only).
-export default function StockManager({ mode = "all" }) {
+export default function StockManager({ mode = "all", readOnly = false }) {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -314,7 +314,7 @@ export default function StockManager({ mode = "all" }) {
   const [doc, setDoc] = useState(null);
   const [hist, setHist] = useState(null);
   const [cats, setCats] = useState([]);
-  const canWrite = user.modules?.inventory === "write";
+  const canWrite = !readOnly && user.modules?.inventory === "write";
   const canStamp = user.roles?.includes("admin") || user.roles?.some((r) => STAMPERS.goods_received.includes(r));
   const load = () => api.get("/stockroom").then((r) => setData(r.data)).catch((e) => setErr(errMsg(e)));
   const loadCats = () => api.get("/pharm/categories").then((r) => setCats(r.data)).catch(() => {});
@@ -338,6 +338,7 @@ export default function StockManager({ mode = "all" }) {
       <PageHead title={noun} sub="Every item has a Medicine ID and every received batch a Stock ID, made automatically. Dispensing takes from the oldest unexpired batch first.">
         {canWrite && <><button className="btn primary" onClick={() => setModal("add")}><Plus size={16} />Add stock to existing item</button><button className="btn ghost" onClick={() => setModal("new")}>New medicine or item</button><button className="btn ghost" onClick={() => setModal("cats")}>Categories</button></>}
       </PageHead>
+      {readOnly && <Notice>You can look at the stock here, but not change it. The pharmacist and the lab technician receive, dispense and correct stock; every change they make appears in the Audit trail.</Notice>}
       {msg && <Notice tone="success">{msg}</Notice>}
       <div className="tabs" style={{ marginBottom: 12 }}><button className={tab === "stock" ? "on" : ""} onClick={() => setTab("stock")}>Stock</button><button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>Adjustment history</button></div>
       {tab === "history" ? <div className="panel">{hist ? <HistoryTable rows={hist.filter((h) => items.some((i) => i.medicine_code === h.medicine_code))} showItem /> : <Spinner />}</div> : (

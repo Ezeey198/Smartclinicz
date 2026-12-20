@@ -544,7 +544,7 @@ def qc_add(body: QcIn, user=Depends(write), db: Session = Depends(get_db)):
     db.add(x)
     log(db, user, "labwork", "created", f"{user.full_name} recorded a quality control check for {x.test}: {x.result}")
     if x.result == "fail":
-        notify(db, "Quality control failed", f"{x.test}: {x.corrective_action}", users=[u for u in db.query(User).filter(User.clinic_id == user.clinic_id, User.is_active.is_(True)) if u.role == "admin"], link="/app/lab-quality", kind="journey", clinic_id=user.clinic_id)
+        notify(db, "Quality control failed", f"{x.test}: {x.corrective_action}", users=[u for u in db.query(User).filter(User.clinic_id == user.clinic_id, User.is_active.is_(True)) if u.role == "admin"], link="/app/activity", kind="journey", clinic_id=user.clinic_id)
     db.commit()
     return ser(x)
 
@@ -654,7 +654,7 @@ def incident_add(body: IncidentIn, user=Depends(write), db: Session = Depends(ge
     log(db, user, "labwork", "created", f"{user.full_name} reported a laboratory incident ({body.kind})")
     admins = [u for u in db.query(User).filter(User.clinic_id == user.clinic_id, User.is_active.is_(True)) if u.role == "admin"]
     if admins:
-        notify(db, "Laboratory incident reported", f"{body.kind.replace('_', ' ').capitalize()}: {body.description[:120]}", users=admins, link="/app/lab-quality", kind="journey", clinic_id=user.clinic_id)
+        notify(db, "Laboratory incident reported", f"{body.kind.replace('_', ' ').capitalize()}: {body.description[:120]}", users=admins, link="/app/activity", kind="journey", clinic_id=user.clinic_id)
     db.commit()
     flush_sms()
     return ser(i)
