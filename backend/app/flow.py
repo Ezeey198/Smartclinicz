@@ -67,7 +67,7 @@ def invite_patient(db, patient, clinic):
 
 
 def snapshot(db, enc) -> dict:
-    """The finished case file exactly as the patient receives it. It carries no staff name."""
+    """The finished case file exactly as the patient receives it. The only staff name on it is the one the clinic stamp itself shows, when the stamp has a place for a name."""
     c, p = db.get(Clinic, enc.clinic_id), db.get(Patient, enc.patient_id)
     charges = db.query(CaseCharge).filter(CaseCharge.encounter_id == enc.id).order_by(CaseCharge.id).all()
     inv = db.get(Invoice, enc.invoice_id) if enc.invoice_id else None
@@ -89,6 +89,7 @@ def snapshot(db, enc) -> dict:
         "workflow": [{"at": e.created_at.isoformat(), "step": STEP_TEXT.get(e.kind, e.kind.replace("_", " ").capitalize())}
                      for e in db.query(CaseEvent).filter(CaseEvent.encounter_id == enc.id).order_by(CaseEvent.id) if e.kind in STEP_TEXT],
         "stamped_at": st.stamped_at.isoformat() if st else None,
+        "stamped_by": st.user_name if st else None,        # printed only inside the stamp's own "name" place
     }
 
 

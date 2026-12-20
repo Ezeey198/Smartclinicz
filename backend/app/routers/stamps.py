@@ -1,6 +1,7 @@
 """The clinic's digital stamp. The admin uploads one (made from a photo of the real stamp, cleaned up in the browser).
 Each use puts the CURRENT date and the user's own name under the stamp, and is logged so a stamped document cannot be back-dated."""
 import base64
+import json
 import re
 import struct
 from datetime import datetime
@@ -61,15 +62,49 @@ def _png_ok(data_url: str):
         raise HTTPException(422, "The stamp image has an unusual size. Crop closer to the stamp.")
 
 
+def stamp_fields(c):
+    """Where the date and the name go on the stamp picture, or None when the stamp has no such places."""
+    try:
+        return json.loads(c.stamp_fields) if c.stamp_fields else None
+    except ValueError:
+        return None
+
+
+def _fields_ok(f):
+    """The places found on the picture: boxes as fractions (0 to 1) of its width and height. Anything else is refused, so a bad value can never break a document."""
+    if not f:
+        return None
+    if not isinstance(f, dict):
+        raise HTTPException(422, "The date and name places are not valid.")
+    out = {}
+    try:
+        aspect = float(f.get("aspect"))
+        if not 0.2 <= aspect <= 5:
+            raise ValueError
+        out["aspect"] = round(aspect, 4)
+        for k in ("date", "name"):
+            b = f.get(k)
+            if not b:
+                continue
+            x, y, w, h = (float(b[i]) for i in ("x", "y", "w", "h"))
+            if not (0 <= x <= 1 and 0 <= y <= 1 and 0.02 <= w <= 1 and 0.01 <= h <= 1 and x + w <= 1.001 and y + h <= 1.001):
+                raise ValueError
+            out[k] = {"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4)}
+    except (TypeError, ValueError, KeyError):
+        raise HTTPException(422, "The date and name places are not valid. Place them inside the stamp picture.")
+    return out if ("date" in out or "name" in out) else None
+
+
 @router.get("/clinic")
 def clinic_stamp(user=Depends(clinic_member)):
     c = user.clinic
-    return {"has_stamp": bool(c.stamp_image), "image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "updated_at": iso(c.stamp_updated)}
+    return {"has_stamp": bool(c.stamp_image), "image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "updated_at": iso(c.stamp_updated), "fields": stamp_fields(c)}
 
 
 class StampIn(BaseModel):
     image: str
     ink: str | None = None
+    fields: dict | None = None
 
 
 @router.put("/clinic")
@@ -77,6 +112,8 @@ def save_stamp(body: StampIn, user=Depends(clinic_admin_only), db: Session = Dep
     _png_ok(body.image)
     c = user.clinic
     c.stamp_image, c.stamp_updated = body.image, datetime.utcnow()
+    f = _fields_ok(body.fields)
+    c.stamp_fields = json.dumps(f) if f else None
     c.stamp_ink = body.ink if body.ink and re.fullmatch(r"#[0-9a-fA-F]{6}", body.ink) else "#1b3a8a"
     log(db, user, "stamp", "updated", f"{user.full_name} uploaded a new clinic stamp")
     db.commit()
@@ -85,7 +122,7 @@ def save_stamp(body: StampIn, user=Depends(clinic_admin_only), db: Session = Dep
 
 @router.delete("/clinic")
 def remove_stamp(user=Depends(clinic_admin_only), db: Session = Depends(get_db)):
-    user.clinic.stamp_image, user.clinic.stamp_updated = None, None
+    user.clinic.stamp_image, user.clinic.stamp_updated, user.clinic.stamp_fields = None, None, None
     log(db, user, "stamp", "deleted", f"{user.full_name} removed the clinic stamp")
     db.commit()
     return {"ok": True}

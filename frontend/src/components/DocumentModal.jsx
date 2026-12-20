@@ -67,7 +67,7 @@ export default function DocumentModal({ doc, onClose }) {
             <footer className="doc-foot">
               <div className="stamps">
                 {uses.length === 0 ? <p className="doc-unstamped">Not stamped yet</p> : uses.map((u) => (
-                  <Stamp key={u.id} image={stamp.image} ink={stamp.ink} date={u.stamped_at} clinic={clinic.name} />))}
+                  <Stamp key={u.id} image={stamp.image} ink={stamp.ink} fields={stamp.fields} date={u.stamped_at} name={u.user_name} clinic={clinic.name} />))}
               </div>
               <p className="doc-printed">Printed {fmtStampDate()}</p>
             </footer>
