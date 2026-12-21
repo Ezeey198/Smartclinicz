@@ -39,7 +39,7 @@ export default function Login({ superadmin = false }) {
           <Input label="Email" type="email" value={f.email} onChange={set("email")} required autoComplete="username" />
           <Input label="Password" type="password" value={f.password} onChange={set("password")} required autoComplete="current-password" />
           <button className="btn primary block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-          {!superadmin && <p className="hint">New here? Open the activation link in your email to set your password first.</p>}
+          {!superadmin && <p className="hint"></p>}
         </form>
       </section>
     </div>
