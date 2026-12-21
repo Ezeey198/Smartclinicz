@@ -10,3 +10,4 @@ export const hasMap = (l) => hasPin(l) || !!l.address;
 export const mapLink = (l) => (hasPin(l) ? `https://www.google.com/maps/search/?api=1&query=${pin(l)}` : l.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where(l))}`);
 export const mapEmbed = (l) => `https://www.google.com/maps?q=${encodeURIComponent(hasPin(l) ? pin(l) : where(l))}&output=embed`;
 export const initials = (name) => (name || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+export const badgeUrl = (code) => `${API_BASE}/public/badge/${code}`;

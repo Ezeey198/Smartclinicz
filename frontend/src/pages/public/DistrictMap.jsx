@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { LocateFixed, Minus, Plus } from "lucide-react";
 import { MAP_TILES } from "../../config/site";
+import { badgeUrl, mediaUrl } from "./media";
+
+// The picture in a pin: the clinic's badge, else the first photo on its page. A place with neither (or whose picture will not load) keeps the plain sign.
+function PinIcon({ x }) {
+  const [bad, setBad] = useState(false);
+  const src = x.has_badge ? badgeUrl(x.code) : x.photo_id ? mediaUrl(x.photo_id) : null;
+  if (!src || bad) return <span className="dm-sign">{x.type === "pharmacy" ? "Rx" : "+"}</span>;
+  return <img src={src} alt="" draggable={false} onError={() => setBad(true)} />;
+}
 
 // A small slippy map with no outside library: OpenStreetMap tiles, the outline of the visitor's district, the visitor's exact position and every
 // clinic and pharmacy in that district. Drag to move, use + and - (or the wheel) to zoom.
@@ -76,8 +85,8 @@ export default function DistrictMap({ place, you, onReady, onLocate }) {
           src={MAP_TILES.replace("{z}", z).replace("{x}", t.x).replace("{y}", t.y)} />)}
         {rings.length > 0 && <svg className="dm-area" width={size.w} height={size.h}><path d={path} /></svg>}
         {clinics.map((x) => (
-          <button key={x.code} type="button" className={`dm-pin ${x.type}`} style={at(x.latitude, x.longitude)} title={x.name} onPointerDown={(e) => e.stopPropagation()} onClick={() => setOpen(open === x.code ? null : x.code)}>
-            {x.type === "pharmacy" ? "Rx" : "+"}</button>))}
+          <button key={x.code} type="button" className={`dm-pin ${x.type} ${open === x.code ? "on" : ""}`} style={at(x.latitude, x.longitude)} title={x.name} onPointerDown={(e) => e.stopPropagation()} onClick={() => setOpen(open === x.code ? null : x.code)}>
+            <i className="dm-ico"><PinIcon x={x} /></i><span className="dm-name">{x.name}</span></button>))}
         {you && <div className="dm-you" style={at(you.lat, you.lng)} title="You are here"><span /><b>You are here</b></div>}
         {picked && (
           <div className="dm-pop" style={at(picked.latitude, picked.longitude)} onPointerDown={(e) => e.stopPropagation()}>

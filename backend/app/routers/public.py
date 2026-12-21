@@ -151,10 +151,29 @@ def landing_district(lat: float | None = Query(default=None, ge=-90, le=90), lng
         detected = False
     district, country = place.get("district"), place.get("country")
     here = [c for c in placed if _in_district(c, district, country)]
+    # the picture shown in the pin: the clinic's badge, or else the first photo on its public page
+    first_photo = {}
+    for m in db.query(MediaItem).options(defer(MediaItem.blob)).filter(MediaItem.clinic_id.in_([c.id for c in here] or [0]), MediaItem.kind == "photo").order_by(MediaItem.id):
+        first_photo.setdefault(m.clinic_id, m.id)
     return {"district": district, "city": place.get("city"), "country": country, "detected": detected,
             "boundary": geo.district_boundary(district, country) if district else None,
             "clinics": [{"code": c.code, "name": c.name, "type": "pharmacy" if c.clinic_class == "P" else "clinic", "latitude": c.latitude, "longitude": c.longitude,
-                         "address": ", ".join(x for x in [c.address, c.city] if x)} for c in here]}
+                         "address": ", ".join(x for x in [c.address, c.city] if x), "has_badge": bool(c.badge), "photo_id": first_photo.get(c.id)} for c in here]}
+
+
+@router.get("/badge/{code}")
+def clinic_badge(code: str, db: Session = Depends(get_db)):
+    """A listed clinic's or pharmacy's badge as a picture, for the pins on the map."""
+    import base64
+    c = db.query(Clinic).filter(Clinic.code == code, Clinic.status == "active", Clinic.approved_at.isnot(None)).first()
+    if not c or not c.badge or not profile_of(c)["listed"] or "," not in c.badge:
+        raise HTTPException(404, "No badge.")
+    head, data = c.badge.split(",", 1)
+    try:
+        raw = base64.b64decode(data)
+    except Exception:
+        raise HTTPException(404, "No badge.")
+    return Response(raw, media_type=head[5:].split(";")[0] or "image/png", headers={"Cache-Control": "public, max-age=300"})
 
 
 @router.get("/clinics")
