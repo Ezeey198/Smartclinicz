@@ -24,7 +24,7 @@ export default function PatientDocument({ doc }) {
         <Rows rows={[["Total", ugx(b.total)], ["Paid", ugx(b.paid)], ["Balance", ugx(b.balance)]]} /></section>
       {doc.payments.length > 0 && <section><h4>Payments received</h4><Table cols={["Receipt", "Date", "Method", "Amount"]} rows={doc.payments.map((x) => [x.receipt_no, fmtStamp(x.at), label(x.method), ugx(x.amount)])} /></section>}
       <section><h4>Patient workflow</h4><Table cols={["When", "Step"]} rows={doc.workflow.map((w) => [fmtStamp(w.at), w.step])} /></section>
-      <footer className="doc-foot"><div className="stamps">{doc.stamp.image && doc.stamped_at ? <Stamp image={doc.stamp.image} ink={doc.stamp.ink} fields={doc.stamp.fields} date={doc.stamped_at} name={doc.stamped_by} clinic={cl.name} /> : <p className="doc-unstamped">Stamped copy</p>}</div></footer>
+      <footer className="doc-foot"><div className="stamps">{doc.stamp.image && doc.stamped_at ? <Stamp image={doc.stamp.image} ink={doc.stamp.ink} fields={doc.stamp.fields} texts={doc.stamp.texts} date={doc.stamped_at} clinic={cl.name} /> : <p className="doc-unstamped">Stamped copy</p>}</div></footer>
     </div>
   );
 }

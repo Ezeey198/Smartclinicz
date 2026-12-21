@@ -11,6 +11,7 @@ from .. import flow
 from ..config import settings
 from ..database import get_db
 from ..deps import bearer
+from .stamps import stamp_texts
 from ..models import CaseEvent, Clinic, Encounter, Notification, Patient
 from ..security import hash_password, verify_password
 
@@ -124,12 +125,12 @@ def notifications(p: Patient = Depends(current_patient), db: Session = Depends(g
 
 @router.get("/document")
 def document(p: Patient = Depends(current_patient), db: Session = Depends(get_db)):
-    """The finished, stamped case file. It has the patient's details and the workflow only, and the clinic stamp (which shows the stamping staff member's name only if the stamp has a place for it)."""
+    """The finished, stamped case file. It has the patient's details and the workflow only, never a staff name."""
     e = _current_visit(db, p)
     if not e or not e.final_doc:
         raise HTTPException(404, "Your document is not ready yet. You will get a message when it is.")
     c = db.get(Clinic, p.clinic_id)
-    return {**json.loads(e.final_doc), "stamp": {"image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "fields": json.loads(c.stamp_fields) if c.stamp_fields else None}, "saved": bool(e.doc_saved_at)}
+    return {**json.loads(e.final_doc), "stamp": {"image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "fields": json.loads(c.stamp_fields) if c.stamp_fields else None, "texts": stamp_texts(c)}, "saved": bool(e.doc_saved_at)}
 
 
 @router.post("/document/saved")

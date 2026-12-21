@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCcw, RotateCw, Trash2 } from "lucide-react";
 import api, { errMsg } from "../../api";
 import { useAuth } from "../../auth";
-import Stamp, { StampArt } from "../../components/Stamp";
+import { Link } from "react-router-dom";
+import Stamp, { PLACES, PLACE_LABEL, StampArt } from "../../components/Stamp";
 import { clearBoxes, findStampFields } from "../../components/stampDetect";
 import { drawScaled, extractStamp, loadImage } from "../../components/stampProcessing";
 import { Empty, Input, Notice, PageHead, Pill, Spinner, fmtStamp, label } from "../../components/ui";
 
-// The stamp picture with the date place and the name place drawn on it. Drag a box to move it, drag its corner to resize it.
-function FieldEditor({ image, ink, fields, onChange, name }) {
+// The stamp picture with the places drawn on it, filled with the clinic's current details. Drag a box to move it, drag its corner to resize it.
+const BOX_COLOR = { name: "#2e7d32", date: "#d9573f", box: "#1565c0", motto: "#e08a00" };
+function FieldEditor({ image, ink, fields, onChange, texts }) {
   const ref = useRef();
   const drag = useRef(null);
   const start = (key, mode) => (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { key, mode, x: e.clientX, y: e.clientY, box: { ...fields[key] } }; };
@@ -23,10 +25,10 @@ function FieldEditor({ image, ink, fields, onChange, name }) {
   const end = () => { drag.current = null; };
   return (
     <div className="stamp-editor" ref={ref} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-      <StampArt image={image} ink={ink} fields={fields} date={new Date().toISOString()} name={name} width={320} />
-      {["date", "name"].map((k) => fields[k] && (
-        <div key={k} className={`box ${k}`} style={{ left: `${fields[k].x * 100}%`, top: `${fields[k].y * 100}%`, width: `${fields[k].w * 100}%`, height: `${fields[k].h * 100}%` }} onPointerDown={start(k, "move")}>
-          <b>{k === "date" ? "Date goes here" : "Name goes here"}</b><i className="grip" onPointerDown={start(k, "resize")} />
+      <StampArt image={image} ink={ink} fields={fields} date={new Date().toISOString()} texts={texts} width={360} />
+      {PLACES.map((k) => fields[k] && (
+        <div key={k} className="box" style={{ color: BOX_COLOR[k], left: `${fields[k].x * 100}%`, top: `${fields[k].y * 100}%`, width: `${fields[k].w * 100}%`, height: `${fields[k].h * 100}%` }} onPointerDown={start(k, "move")}>
+          <b>{PLACE_LABEL[k]}</b><i className="grip" onPointerDown={start(k, "resize")} />
         </div>))}
     </div>
   );
@@ -69,15 +71,15 @@ export default function ClinicStamp() {
     let cancelled = false;
     const t = setTimeout(async () => {
       setFinding(true);
-      const r = await findStampFields(result.dataUrl);
+      const r = await findStampFields(result.dataUrl, saved?.texts || {});
       if (cancelled) return;
       if (!edited.current || !fields) { setFields(r.fields); setNote(r.note); }
       setFinding(false);
     }, 700);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [result?.dataUrl]);
+  }, [result?.dataUrl, !!saved]);
   const change = (f) => { edited.current = true; setFields(f); };
-  const addBox = (k) => change({ ...fields, [k]: k === "date" ? { x: 0.3, y: 0.62, w: 0.4, h: 0.1 } : { x: 0.3, y: 0.78, w: 0.4, h: 0.1 } });
+  const addBox = (k) => change({ ...fields, [k]: { x: 0.2, y: { name: 0.1, date: 0.4, box: 0.65, motto: 0.8 }[k], w: 0.6, h: 0.12, lines: 1, upper: k !== "motto", color: result?.ink } });
   const dropBox = (k) => { const f = { ...fields }; delete f[k]; change(f); };
 
   const pick = async (e) => {
@@ -89,10 +91,13 @@ export default function ClinicStamp() {
   const save = async () => {
     setBusy(true); setMsg(null);
     try {
-      const places = fields && (fields.date || fields.name) ? fields : null;
-      const image = places ? await clearBoxes(result.dataUrl, places) : result.dataUrl;      // the old date and name are wiped from the picture
+      // a place is only used when the system has something to write there (the date always); otherwise the stamp keeps its own printed text
+      const texts = saved.texts || {};
+      const kept = fields ? Object.fromEntries(Object.entries(fields).filter(([k]) => k === "aspect" || k === "date" || (texts[k] && fields[k]))) : null;
+      const places = kept && PLACES.some((k) => kept[k]) ? kept : null;
+      const image = places ? await clearBoxes(result.dataUrl, places) : result.dataUrl;      // the old text in those places is wiped from the picture
       await api.put("/stamps/clinic", { image, ink: result.ink, fields: places });
-      setMsg({ tone: "success", text: places?.date ? "The clinic stamp is saved. Today's date and the stamping person's name will be written exactly where you see them marked." : "The clinic stamp is saved. Staff can now stamp documents with it." });
+      setMsg({ tone: "success", text: places ? "The clinic stamp is saved. The clinic's details and today's date are written exactly in the places that were found on your picture." : "The clinic stamp is saved. Staff can now stamp documents with it." });
       setImg(null); setResult(null); setFields(null); load();
     }
     catch (x) { setMsg({ tone: "error", text: errMsg(x) }); } finally { setBusy(false); }
@@ -132,23 +137,23 @@ export default function ClinicStamp() {
           {(result || saved.has_stamp) ? (
             <>
               <div className="stamp-preview">
-                {result && fields ? <FieldEditor image={result.dataUrl} ink={result.ink} fields={fields} onChange={change} name={user.full_name} />
-                  : <Stamp image={result ? result.dataUrl : saved.image} ink={result ? result.ink : saved.ink} fields={result ? null : saved.fields} date={new Date().toISOString()} name={user.full_name} clinic={user.clinic?.name} />}
+                {result && fields ? <FieldEditor image={result.dataUrl} ink={result.ink} fields={fields} onChange={change} texts={saved.texts} />
+                  : <Stamp image={result ? result.dataUrl : saved.image} ink={result ? result.ink : saved.ink} fields={result ? null : saved.fields} texts={saved.texts} date={new Date().toISOString()} clinic={user.clinic?.name} />}
               </div>
-              {result && finding && <p className="hint">Reading the stamp to find where the date and the name go…</p>}
+              {result && finding && <p className="hint">Reading the stamp to find where the clinic name, date, P.O. Box and motto are printed…</p>}
               {result && !finding && fields && (
                 <div className="hint">
-                  {fields.date ? <p style={{ margin: "0 0 6px" }}><b>Date place found.</b> Today's date will be written in the red box.</p> : <p style={{ margin: "0 0 6px" }}>No date place was found. {note}</p>}
-                  {fields.name ? <p style={{ margin: "0 0 6px" }}><b>Name place found.</b> The name of the person who stamps will be written in the teal box.</p> : <p style={{ margin: "0 0 6px" }}>No name place was found on this stamp, so no name will be written.</p>}
-                  <p style={{ margin: "0 0 8px" }}>Drag a box to move it and its corner to resize it. Anything printed inside a box (an old date or name) is wiped when you save.</p>
-                  <div className="row">
-                    {!fields.date && <button type="button" className="btn ghost sm" onClick={() => addBox("date")}>Add date place</button>}
-                    {!fields.name && <button type="button" className="btn ghost sm" onClick={() => addBox("name")}>Add name place</button>}
-                    {fields.date && <button type="button" className="btn ghost sm" onClick={() => dropBox("date")}>Remove date place</button>}
-                    {fields.name && <button type="button" className="btn ghost sm" onClick={() => dropBox("name")}>Remove name place</button>}
-                  </div>
+                  <p style={{ margin: "0 0 6px" }}>{note || "The places found on your stamp are marked below. What is written in each one comes from the system:"}</p>
+                  <table className="table" style={{ marginBottom: 8 }}><tbody>
+                    {PLACES.map((k) => { const v = k === "date" ? "Today's date, added when a document is stamped" : saved.texts?.[k]; return (
+                      <tr key={k}><td style={{ whiteSpace: "nowrap" }}><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: BOX_COLOR[k], marginRight: 6 }} />{PLACE_LABEL[k]}</td>
+                        <td>{!fields[k] ? <span className="sub">Not found on the stamp</span> : v ? <b>{v}</b> : <span className="sub">Not set in the system: the stamp keeps its printed text</span>}</td>
+                        <td className="row-actions">{fields[k] ? <button type="button" className="btn ghost sm" onClick={() => dropBox(k)}>Remove</button> : <button type="button" className="btn ghost sm" onClick={() => addBox(k)}>Add place</button>}</td></tr>); })}
+                  </tbody></table>
+                  <p style={{ margin: "0 0 6px" }}>Drag a box to move it and its corner to resize it. Anything printed inside a box is wiped when you save. Set the {" "}
+                    <Link to="/app/settings">clinic name and P.O. Box</Link> and the <Link to="/app/public">motto (tagline)</Link> in the system; the stamp follows them.</p>
                 </div>)}
-              {!result && <p className="hint">{saved.fields?.date ? "Each time a document is stamped, the current date" + (saved.fields.name ? " and the name of the person who stamps are" : " is") + " written on the stamp, exactly in the places that were found on your picture. The stamp history below records who stamped what." : "Today's date is added automatically each time a document is stamped, with the clinic name underneath. Upload a new picture to have the date and name written on the stamp itself."}</p>}
+              {!result && <p className="hint">{saved.fields && PLACES.some((k) => saved.fields[k]) ? "Each time a document is stamped, the clinic name, P.O. Box and motto are written from the system's current details, with today's date, exactly in the places found on your picture. The stamp history below records who stamped what." : "Today's date is added automatically each time a document is stamped, with the clinic name underneath. Upload a new picture to have the clinic name, date, P.O. Box and motto written on the stamp itself."}</p>}
               {result && <button className="btn primary" onClick={save} disabled={busy}>{busy ? "Saving…" : saved.has_stamp ? "Replace the clinic stamp" : "Save as the clinic stamp"}</button>}
               {saved.has_stamp && !result && <button className="btn danger" onClick={remove}><Trash2 size={16} />Remove stamp</button>}
             </>

@@ -20,7 +20,7 @@ from ..security import new_link_token
 
 router = APIRouter(prefix="/clinic", tags=["clinic"])
 
-PROFILE_FIELDS = ["name", "registration_number", "license_number", "email", "phone", "website", "description"]    # what the admin can type
+PROFILE_FIELDS = ["name", "registration_number", "license_number", "email", "phone", "website", "po_box", "description"]    # what the admin can type
 LOCATION_FIELDS = ["address", "city", "district", "country"]       # never typed: they come from the position the admin approves
 
 

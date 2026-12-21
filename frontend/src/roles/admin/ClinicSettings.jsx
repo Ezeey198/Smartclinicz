@@ -27,7 +27,7 @@ const toBadge = (file) => new Promise((resolve, reject) => {
   r.readAsDataURL(file);
 });
 
-const FIELDS = [["name", "Clinic name", true], ["registration_number", "Registration number"], ["license_number", "Health licence number"], ["email", "Clinic email"], ["phone", "Clinic phone"], ["website", "Website"]];
+const FIELDS = [["name", "Clinic name", true], ["registration_number", "Registration number"], ["license_number", "Health licence number"], ["email", "Clinic email"], ["phone", "Clinic phone"], ["website", "Website"], ["po_box", "P.O. Box (written on the clinic stamp)"]];
 
 export default function ClinicSettings() {
   const { refresh } = useAuth();

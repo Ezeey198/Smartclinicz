@@ -70,35 +70,53 @@ def stamp_fields(c):
         return None
 
 
+PLACES = ("date", "name", "box", "motto")
+
+
+def stamp_texts(c):
+    """What the system writes on the stamp in the places found on it: the clinic's name, P.O. Box line and motto (the date is always today's, added when stamping)."""
+    from .public import profile_of
+    try:
+        motto = (profile_of(c).get("tagline") or "").strip()
+    except Exception:
+        motto = ""
+    return {"name": c.name, "box": (c.po_box or "").strip() or None, "motto": motto or None}
+
+
 def _fields_ok(f):
     """The places found on the picture: boxes as fractions (0 to 1) of its width and height. Anything else is refused, so a bad value can never break a document."""
     if not f:
         return None
     if not isinstance(f, dict):
-        raise HTTPException(422, "The date and name places are not valid.")
+        raise HTTPException(422, "The text places are not valid.")
     out = {}
     try:
         aspect = float(f.get("aspect"))
         if not 0.2 <= aspect <= 5:
             raise ValueError
         out["aspect"] = round(aspect, 4)
-        for k in ("date", "name"):
+        for k in PLACES:
             b = f.get(k)
             if not b:
                 continue
             x, y, w, h = (float(b[i]) for i in ("x", "y", "w", "h"))
-            if not (0 <= x <= 1 and 0 <= y <= 1 and 0.02 <= w <= 1 and 0.01 <= h <= 1 and x + w <= 1.001 and y + h <= 1.001):
+            if not (0 <= x <= 1 and 0 <= y <= 1 and 0.02 <= w <= 1 and 0.01 <= h <= 1 and x + w <= 1.002 and y + h <= 1.002):
                 raise ValueError
-            out[k] = {"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4)}
+            box = {"x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4), "lines": max(1, min(4, int(b.get("lines") or 1))), "upper": bool(b.get("upper"))}
+            if b.get("color"):
+                if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(b["color"])):
+                    raise ValueError
+                box["color"] = str(b["color"])
+            out[k] = box
     except (TypeError, ValueError, KeyError):
-        raise HTTPException(422, "The date and name places are not valid. Place them inside the stamp picture.")
-    return out if ("date" in out or "name" in out) else None
+        raise HTTPException(422, "The text places are not valid. Place them inside the stamp picture.")
+    return out if any(k in out for k in PLACES) else None
 
 
 @router.get("/clinic")
 def clinic_stamp(user=Depends(clinic_member)):
     c = user.clinic
-    return {"has_stamp": bool(c.stamp_image), "image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "updated_at": iso(c.stamp_updated), "fields": stamp_fields(c)}
+    return {"has_stamp": bool(c.stamp_image), "image": c.stamp_image, "ink": c.stamp_ink or "#1b3a8a", "updated_at": iso(c.stamp_updated), "fields": stamp_fields(c), "texts": stamp_texts(c)}
 
 
 class StampIn(BaseModel):
