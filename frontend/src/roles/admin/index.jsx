@@ -29,7 +29,7 @@ export default {
     { to: "/app/cases", label: "Case tracking", icon: "Route", module: "cases" },
     { to: "/app/clinical", label: "Clinical records", icon: "NotebookPen", module: "clinical" },
     { to: "/app/reports", label: "Reports", icon: "TrendingUp", module: "accounts" },
-    { to: "/app/stock", label: "Stock (view only)", icon: "Boxes", module: "inventory" },
+    { to: "/app/stock", label: "Stock", icon: "Boxes", module: "inventory" },
     { to: "/app/billing", label: "Billing", icon: "Receipt", module: "billing" },
     { to: "/app/expenses", label: "Expenses", icon: "Banknote", module: "accounts" },
     { to: "/app/prices", label: "Price list", icon: "Tags", module: "prices" },
