@@ -9,7 +9,7 @@ import urllib.request
 GEOCODER_URL = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/reverse")
 USER_AGENT = os.getenv("GEOCODER_USER_AGENT", "ClinicPro/1.0 (clinic location lookup)")
 TIMEOUT = float(os.getenv("GEOCODER_TIMEOUT", "8"))
-MAX_ACCURACY_M = float(os.getenv("LOCATION_MAX_ACCURACY_M", "200"))   # a position less exact than this is refused: attendance relies on it
+MAX_ACCURACY_M = float(os.getenv("LOCATION_MAX_ACCURACY_M", "15"))   # a saved position less exact than this is refused: clock-in (10 m radius) relies on it
 _cache: dict = {}
 
 

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api, { errMsg } from "../../api";
 import { useAuth } from "../../auth";
 import Avatar from "../../components/Avatar";
 import ClockIn from "../../components/ClockIn";
+import LocationHelp from "../../components/LocationHelp";
 import { Band, Input, Notice, PageHead } from "../../components/ui";
 
 // Crops the chosen picture to a square and shrinks it, so it stays small and looks right in the circle.
@@ -19,7 +20,10 @@ const shrink = (file) => new Promise((resolve, reject) => {
 });
 
 export default function Profile() {
+  const [radius, setRadius] = useState(10);
+  useEffect(() => { api.get("/attendance/status").then((r) => setRadius(r.data.radius_m)).catch(() => {}); }, []);
   const { user, refresh } = useAuth();
+  const place = user.clinic?.clinic_class === "P" ? "pharmacy" : "clinic";
   const [f, setF] = useState({ full_name: user.full_name || "", phone: user.phone || "" });
   const [pw, setPw] = useState({ current_password: "", new_password: "" });
   const [msg, setMsg] = useState({});
@@ -74,8 +78,9 @@ export default function Profile() {
       {!user.is_superadmin && (
         <div className="panel pad narrow" style={{ marginBottom: 20 }}>
           <h3 style={{ marginBottom: 6 }}>Attendance</h3>
-          <p className="sub" style={{ marginTop: 0 }}>Clock in when you arrive. You must be within 20 metres of the {user.clinic?.clinic_class === "P" ? "pharmacy" : "clinic"}.</p>
+          <p className="sub" style={{ marginTop: 0 }}>Clock in when you arrive. You must be within {radius} metres of the exact point of the {place}, with location access allowed and GPS on.</p>
           <ClockIn full />
+          <details style={{ marginTop: 10 }}><summary style={{ cursor: "pointer", fontWeight: 600 }}>How to allow location on my phone</summary><LocationHelp place={place} radius={radius} /></details>
         </div>
       )}
 

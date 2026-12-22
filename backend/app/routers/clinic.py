@@ -27,6 +27,10 @@ LOCATION_FIELDS = ["address", "city", "district", "country"]       # never typed
 def _clinic(c):
     d = {k: getattr(c, k) for k in ["id", "code", "clinic_class", "status", "latitude", "longitude"] + PROFILE_FIELDS + LOCATION_FIELDS}
     d["location_set"] = c.latitude is not None and c.longitude is not None
+    d["location_accuracy_m"] = round(c.location_accuracy_m) if c.location_accuracy_m is not None else None
+    d["location_set_at"] = c.location_set_at.isoformat() if c.location_set_at else None
+    d["location_set_by"] = c.location_set_by
+    d["clock_radius_m"] = c.clock_radius_m or 10
     d["badge"] = c.badge
     d["approved_at"] = c.approved_at.isoformat() if c.approved_at else None
     return d
@@ -117,6 +121,7 @@ def set_location(payload: dict = Body(...), user: User = Depends(clinic_admin_on
     found = geo.reverse_geocode(lat, lng)
     had = c.latitude is not None
     c.latitude, c.longitude = lat, lng
+    c.location_accuracy_m, c.location_set_at, c.location_set_by = acc, datetime.utcnow(), user.full_name
     if found:
         for k in LOCATION_FIELDS:
             setattr(c, k, found.get(k))
@@ -124,6 +129,23 @@ def set_location(payload: dict = Body(...), user: User = Depends(clinic_admin_on
         {"latitude": lat, "longitude": lng, "accuracy_m": round(acc), "address_found": bool(found)})
     db.commit()
     return {**_clinic(c), "address_found": bool(found)}
+
+
+@router.patch("/clock-radius")
+def set_clock_radius(payload: dict = Body(...), user: User = Depends(clinic_admin_only), db: Session = Depends(get_db)):
+    """How close to the saved point staff must be to clock in. 10 metres by default; the admin can allow more for a large site."""
+    try:
+        r = float(payload.get("radius_m"))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Enter the radius in metres.")
+    if not 5 <= r <= 100:
+        raise HTTPException(422, "The clock-in radius must be between 5 and 100 metres.")
+    c = user.clinic
+    old = c.clock_radius_m or 10
+    c.clock_radius_m = round(r)
+    log(db, user, "settings", "updated", f"{user.full_name} changed the clock-in radius from {old:g} m to {r:g} m", {"radius_m": r})
+    db.commit()
+    return _clinic(c)
 
 
 @router.post("/location/refresh-address")

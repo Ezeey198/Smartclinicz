@@ -28,6 +28,10 @@ class Clinic(Base):
     description = Column(Text)
     latitude = Column(Float)           # exact position of the clinic, detected by the admin on their device (or typed)
     longitude = Column(Float)
+    location_accuracy_m = Column(Float)   # how exact the saved position was when the admin approved it
+    location_set_at = Column(DateTime)
+    location_set_by = Column(String(150))
+    clock_radius_m = Column(Float, default=10)   # staff must be within this many metres of the saved point to clock in
     status = Column(String(20), default="pending")  # pending | active | suspended
     approval_token = Column(String(80), index=True)
     approved_at = Column(DateTime)
@@ -719,7 +723,7 @@ class SmsOutbox(Base):
 
 
 class Attendance(Base):
-    """A clock-in at the clinic (taken only within 20 metres of the clinic's saved location) and the clock-out."""
+    """A clock-in at the clinic (taken only within the clinic's clock-in radius, 10 metres unless the admin sets another, of its saved location) and the clock-out."""
     __tablename__ = "attendance"
     id = Column(Integer, primary_key=True)
     clinic_id = _cid()
