@@ -1,4 +1,4 @@
-"""A clinic's or pharmacy's own admin manages what its public page shows: text, services, photos and videos. Its location is the one recorded for the clinic, not typed here."""
+"""A clinic's or pharmacy's own admin manages what its public page shows: text, services and photos. Its location is the one recorded for the clinic, not typed here."""
 import json
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -28,8 +28,8 @@ class ProfileIn(BaseModel):
 
 
 def _view(db, user):
-    photos, videos = media_of(db, user.clinic_id)
-    return {"code": user.clinic.code, "type": "pharmacy" if user.clinic.clinic_class == "P" else "clinic", "profile": profile_of(user.clinic), "photos": photos, "videos": videos,
+    photos = media_of(db, user.clinic_id)
+    return {"code": user.clinic.code, "type": "pharmacy" if user.clinic.clinic_class == "P" else "clinic", "profile": profile_of(user.clinic), "photos": photos,
             "location": {"set": user.clinic.latitude is not None, "address": user.clinic.address, "city": user.clinic.city, "district": user.clinic.district, "country": user.clinic.country,
                          "latitude": user.clinic.latitude, "longitude": user.clinic.longitude}}
 

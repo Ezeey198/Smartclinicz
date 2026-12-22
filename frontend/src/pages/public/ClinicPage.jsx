@@ -1,4 +1,4 @@
-// The open page of one clinic or pharmacy: photos, services, locations and videos. Everyone can look; only its own admin edits.
+// The open page of one clinic or pharmacy: photos, services and locations. Everyone can look; only its own admin edits.
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Clock, Globe, Mail, MapPin, Pencil, Phone } from "lucide-react";
@@ -41,17 +41,6 @@ export default function ClinicPage() {
           {d.photos.length > 0 && (
             <section><h2>Photos</h2>
               <div className="gallery">{d.photos.map((p) => <button key={p.id} onClick={() => setZoom(p)} title={p.caption || "Open photo"}><img src={mediaUrl(p.id)} alt={p.caption || d.name} loading="lazy" /></button>)}</div></section>
-          )}
-          {d.videos.length > 0 && (
-            <section><h2>Videos</h2>
-              <div className="video-grid">{d.videos.map((v) => (
-                <figure key={v.id}>
-                  <div className="video-frame">
-                    {v.source === "file" || v.source === "direct"
-                      ? <video controls preload="metadata" src={v.source === "file" ? mediaUrl(v.id) : v.url} />
-                      : <iframe src={v.url} title={v.title || "Video"} allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />}
-                  </div>{v.title && <figcaption>{v.title}</figcaption>}
-                </figure>))}</div></section>
           )}
         </div>
         <aside>

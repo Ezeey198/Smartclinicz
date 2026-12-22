@@ -57,6 +57,13 @@ def init_database() -> bool:
                     backfill_inventory()
                 except Exception as e:      # older stock is also fixed the first time the Stock page opens
                     print(f"Inventory backfill skipped: {e}", flush=True)
+                try:                        # videos were removed from the website: clear out any that clinics uploaded earlier
+                    from .models import MediaItem
+                    with SessionLocal() as db:
+                        if db.query(MediaItem).filter(MediaItem.kind == "video").delete(synchronize_session=False):
+                            db.commit()
+                except Exception as e:
+                    print(f"Old video cleanup skipped: {e}", flush=True)
                 with SessionLocal() as db:
                     if seed_superadmin(db):
                         print(f"Superadmin created: {settings.SUPERADMIN_EMAIL}", flush=True)
@@ -135,14 +142,14 @@ _fin = _load("finops")                 # cashbook, receivables, payables, budget
 if _fin:
     app.include_router(_fin.router, prefix="/api")
 
-_uploads = _load("public_uploads")      # photo and video uploads need the python-multipart package
+_uploads = _load("public_uploads")      # photo uploads need the python-multipart package
 if _uploads:
     app.include_router(_uploads.router, prefix="/api")
     STATE["uploads"] = True
 else:
     def _uploads_off():
         raise HTTPException(503, "Uploads are switched off because the server is missing the python-multipart package. Add it to requirements.txt and redeploy.")
-    for _p in ("photos", "videos"):
+    for _p in ("photos",):
         app.add_api_route(f"/api/clinic/public/{_p}", _uploads_off, methods=["POST"])
 
 

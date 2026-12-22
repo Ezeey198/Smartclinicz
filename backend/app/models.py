@@ -676,14 +676,14 @@ class SiteContent(Base):
 
 
 class MediaItem(Base):
-    """A photo or video on a clinic's or pharmacy's public page. Files are stored in the database so they survive restarts."""
+    """A photo on a clinic's or pharmacy's public page. Files are stored in the database so they survive restarts."""
     __tablename__ = "media_items"
     id = Column(Integer, primary_key=True)
     clinic_id = _cid()
-    kind = Column(String(10))        # photo | video
+    kind = Column(String(10))        # photo
     source = Column(String(20))      # file | youtube | vimeo | direct
     title = Column(String(200))
-    url = Column(String(500))        # for videos added by link
+    url = Column(String(500))        # no longer used (kept so older databases still load)
     mime = Column(String(60))
     blob = Column(LargeBinary)
     size = Column(Integer, default=0)

@@ -1,4 +1,4 @@
-// Only this clinic's (or pharmacy's) admin manages what the public sees: details, services, photos and videos. The location is the one recorded for the clinic.
+// Only this clinic's (or pharmacy's) admin manages what the public sees: details, services and photos. The location is the one recorded for the clinic.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
@@ -13,8 +13,6 @@ export default function PublicPage() {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState("");
   const [cap, setCap] = useState("");
-  const [v, setV] = useState({ title: "", url: "" });
-  const [vf, setVf] = useState(null);
   useEffect(() => { api.get("/clinic/public").then((r) => { setD(r.data); setP(r.data.profile); }).catch((e) => setMsg({ tone: "error", text: errMsg(e) })); }, []);
   if (!d || !p) return msg ? <Notice tone="error">{msg.text}</Notice> : <Spinner />;
 
@@ -37,11 +35,6 @@ export default function PublicPage() {
       setCap(""); flash("success", `${files.length} photo(s) added.`);
     } catch (x) { flash("error", x.response ? errMsg(x) : x.message); } finally { setBusy(""); }
   };
-  const video = async (e) => {
-    e.preventDefault(); setBusy("video");
-    try { const fd = new FormData(); fd.append("title", v.title); if (vf) fd.append("file", vf); else fd.append("url", v.url); setD((await api.post("/clinic/public/videos", fd)).data); setV({ title: "", url: "" }); setVf(null); flash("success", "Video added."); }
-    catch (x) { flash("error", errMsg(x)); } finally { setBusy(""); }
-  };
   const remove = async (id) => { if (window.confirm("Remove this?")) { try { setD((await api.delete(`/clinic/public/media/${id}`)).data); } catch (x) { flash("error", errMsg(x)); } } };
 
   return (
@@ -54,7 +47,7 @@ export default function PublicPage() {
         <h3 style={{ marginBottom: 12 }}>Details</h3>
         <div className="grid2">
           <Input label="Show on the public Clinics page?"><select className="input" value={p.listed ? "yes" : "no"} onChange={(e) => setP({ ...p, listed: e.target.value === "yes" })}><option value="yes">Yes, show it</option><option value="no">No, keep it hidden</option></select></Input>
-          {!p.listed && <Notice tone="error">Your page is hidden, so your photos and videos do not appear on the website's landing page either.</Notice>}
+          {!p.listed && <Notice tone="error">Your page is hidden, so your photos do not appear on the website's landing page either.</Notice>}
           <Input label="Show my phone, email and website?"><select className="input" value={p.show_contact ? "yes" : "no"} onChange={(e) => setP({ ...p, show_contact: e.target.value === "yes" })}><option value="yes">Yes</option><option value="no">No</option></select></Input>
           <Input full label="Tagline (one line)" value={p.tagline || ""} onChange={set("tagline")} maxLength={160} />
           <Input full label="About us"><textarea className="input" rows={4} value={p.about || ""} onChange={set("about")} /></Input>
@@ -88,7 +81,7 @@ export default function PublicPage() {
       </div>
       <div className="row" style={{ margin: "16px 0" }}><button className="btn primary" onClick={save} disabled={busy === "save"}>Save details</button></div>
 
-      <Notice>Every photo and video you add here appears on the website's landing page (in the sliding tiles) and on your own public page, as soon as the clinic is approved and shown. Delete one here and it disappears from both. <a href="/" target="_blank" rel="noreferrer">See the landing page</a></Notice>
+      <Notice>Every photo you add here appears on the website's landing page (in the four sliding boxes) and on your own public page, as soon as the clinic is approved and shown. Delete one here and it disappears from both. <a href="/" target="_blank" rel="noreferrer">See the landing page</a></Notice>
       <h3 className="section">Photos ({d.photos.length}/30)</h3>
       <div className="panel pad">
         <div className="row" style={{ alignItems: "end" }}>
@@ -97,21 +90,6 @@ export default function PublicPage() {
         </div>
         <p className="hint" style={{ marginTop: 0 }}>Photos are shrunk automatically. The first photo is the cover.</p>
         <div className="gallery">{d.photos.map((ph) => <div key={ph.id} className="gal-item"><img src={mediaUrl(ph.id)} alt={ph.caption || ""} /><button className="icon-btn danger" title="Delete" onClick={() => remove(ph.id)}><Trash2 size={16} /></button>{ph.caption && <span>{ph.caption}</span>}</div>)}</div>
-      </div>
-
-      <h3 className="section">Videos ({d.videos.length}/8)</h3>
-      <div className="panel pad">
-        <form onSubmit={video}>
-          <div className="grid2">
-            <Input label="Title (optional)" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
-            <Input label="YouTube or Vimeo link" value={v.url} onChange={(e) => setV({ ...v, url: e.target.value })} disabled={!!vf} placeholder="https://www.youtube.com/watch?v=…" />
-            <Input full label="Or upload a video file (MP4 or WebM, up to 25 MB)"><input className="input" type="file" accept="video/mp4,video/webm" onChange={(e) => setVf(e.target.files?.[0] || null)} /></Input>
-          </div>
-          <button className="btn primary" disabled={busy === "video" || (!vf && !v.url.trim())}>{busy === "video" ? "Adding…" : "Add video"}</button>
-        </form>
-        <div className="video-grid" style={{ marginTop: 16 }}>{d.videos.map((vd) => (
-          <figure key={vd.id}><div className="video-frame">{vd.source === "file" || vd.source === "direct" ? <video controls preload="metadata" src={vd.source === "file" ? mediaUrl(vd.id) : vd.url} /> : <iframe src={vd.url} title={vd.title || "Video"} allowFullScreen loading="lazy" />}</div>
-            <figcaption>{vd.title || "Video"} <button className="icon-btn danger" title="Delete" onClick={() => remove(vd.id)}><Trash2 size={15} /></button></figcaption></figure>))}</div>
       </div>
     </>
   );

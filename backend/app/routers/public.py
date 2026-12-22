@@ -22,9 +22,9 @@ DEFAULT_ABOUT = {
         {"heading": "For clinics", "text": "Patient records, appointments, consultations, laboratory, imaging, pharmacy, billing and staff, with every role working in its own space."},
         {"heading": "For pharmacies", "text": "A point of sale for sellers, stock kept in batches with expiry dates, suppliers and purchases, and sales reports for the pharmacy admin."},
         {"heading": "Accountable", "text": "Every action is recorded with who did it and when, and the clinic admin is alerted. Documents carry the clinic's digital stamp with the name of the person who used it."},
-        {"heading": "Online anywhere", "text": "Staff sign in from any device. Each clinic and pharmacy has its own public page with photos, services, locations and videos."},
+        {"heading": "Online anywhere", "text": "Staff sign in from any device. Each clinic and pharmacy has its own public page with photos, services and locations."},
     ],
-    "clinics_intro": "Browse the clinics and pharmacies on ClinicPro. Open one to see its services, photos, locations and videos.",
+    "clinics_intro": "Browse the clinics and pharmacies on ClinicPro. Open one to see its services, photos and locations.",
     "features": [
     ],
 }
@@ -84,9 +84,7 @@ def _visible(db, code):
 
 def media_of(db, clinic_id):
     rows = db.query(MediaItem).options(defer(MediaItem.blob)).filter(MediaItem.clinic_id == clinic_id).order_by(MediaItem.id).all()
-    photos = [{"id": m.id, "caption": m.title} for m in rows if m.kind == "photo"]
-    videos = [{"id": m.id, "title": m.title, "source": m.source, "url": m.url if m.source != "file" else None} for m in rows if m.kind == "video"]
-    return photos, videos
+    return [{"id": m.id, "caption": m.title} for m in rows if m.kind == "photo"]
 
 
 def _norm(x):
@@ -99,10 +97,10 @@ def _in_district(c, district, country=None):
 
 
 def _landing_media(db, kind, per_clinic, total, district=None, country=None):
-    """The photos or videos that admins of approved, listed clinics and pharmacies uploaded to their public pages, for the landing page.
+    """The photos that admins of approved, listed clinics and pharmacies uploaded to their public pages, for the landing page.
     Each clinic contributes its newest few so one busy clinic cannot crowd the others out; a clinic that hides itself, or is not approved, contributes nothing."""
     shown = {c.id: c for c in db.query(Clinic).filter(Clinic.status == "active", Clinic.approved_at.isnot(None)) if profile_of(c)["listed"] and (not district or _in_district(c, district, country))}
-    rows = (db.query(MediaItem.id, MediaItem.clinic_id, MediaItem.title, MediaItem.source, MediaItem.url)
+    rows = (db.query(MediaItem.id, MediaItem.clinic_id, MediaItem.title)
             .filter(MediaItem.kind == kind, MediaItem.clinic_id.in_(list(shown) or [0])).order_by(MediaItem.id.desc()).limit(3000).all())
     taken, out = {}, []
     for r in rows:
@@ -110,16 +108,10 @@ def _landing_media(db, kind, per_clinic, total, district=None, country=None):
             continue
         taken[r.clinic_id] = taken.get(r.clinic_id, 0) + 1
         c = shown[r.clinic_id]
-        out.append({"id": r.id, "title": r.title, "caption": r.title, "source": r.source, "url": r.url if r.source != "file" else None, "clinic": c.name, "code": c.code})
+        out.append({"id": r.id, "caption": r.title, "clinic": c.name, "code": c.code})
         if len(out) >= total:
             break
     return out
-
-
-@router.get("/videos")
-def slideshow_videos(district: str | None = None, country: str | None = None, db: Session = Depends(get_db)):
-    """The videos admins uploaded (files, YouTube or Vimeo links, direct links) for the landing page tiles; only from one district when it is named."""
-    return _landing_media(db, "video", per_clinic=3, total=60, district=district, country=country)
 
 
 @router.get("/photos")
@@ -199,31 +191,19 @@ def clinics(type: str | None = None, q: str | None = None, db: Session = Depends
 def clinic_page(code: str, db: Session = Depends(get_db)):
     c = _visible(db, code)
     p = profile_of(c)
-    photos, videos = media_of(db, c.id)
+    photos = media_of(db, c.id)
     # one location for everything: the position the clinic's admin recorded (the address, town, district and country come from it), never a separately typed one
     locations = [{"label": "Main location", "address": c.address or "", "city": ", ".join(x for x in [c.city, c.district, c.country] if x), "hours": p["hours"], "phone": c.phone or "", "map_url": "", "latitude": c.latitude, "longitude": c.longitude}] if (c.latitude is not None or c.address) else []
     return {"code": c.code, "name": c.name, "type": "pharmacy" if c.clinic_class == "P" else "clinic", "clinic_class": c.clinic_class,
             "tagline": p["tagline"], "about": p["about"] or c.description or "", "hours": p["hours"], "services": p["services"], "locations": locations,
             "contact": {"phone": c.phone, "email": c.email, "website": c.website} if p["show_contact"] else None,
-            "address": ", ".join(x for x in [c.address, c.city, c.district, c.country] if x), "photos": photos, "videos": videos}
+            "address": ", ".join(x for x in [c.address, c.city, c.district, c.country] if x), "photos": photos}
 
 
 @router.get("/media/{mid}")
-def media(mid: int, request: Request, db: Session = Depends(get_db)):
-    m = db.query(MediaItem).filter(MediaItem.id == mid).first()
+def media(mid: int, db: Session = Depends(get_db)):
+    m = db.query(MediaItem).filter(MediaItem.id == mid, MediaItem.kind == "photo").first()
     c = m and db.get(Clinic, m.clinic_id)
     if not m or not m.blob or not c or c.status != "active":
         raise HTTPException(404, "Not found.")
-    data, total = m.blob, len(m.blob)
-    headers = {"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"}
-    rng = request.headers.get("range", "")
-    if rng.startswith("bytes="):            # browsers ask for video in pieces so it can be skipped through
-        try:
-            a, _, b = rng[6:].partition("-")
-            start, end = int(a or 0), min(int(b) if b else total - 1, total - 1)
-            if start > end or start >= total:
-                raise ValueError
-            return Response(data[start:end + 1], status_code=206, media_type=m.mime, headers={**headers, "Content-Range": f"bytes {start}-{end}/{total}"})
-        except ValueError:
-            pass
-    return Response(data, media_type=m.mime, headers=headers)
+    return Response(m.blob, media_type=m.mime, headers={"Cache-Control": "public, max-age=86400"})
