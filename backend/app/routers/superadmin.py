@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import superadmin_only
-from ..emailer import deliver, send_account_activation, send_clinic_approval, smtp_configured
+from ..emailer import deliver, send_account_activation, send_clinic_approval, email_configured
 from ..models import CLINIC_DATA, Activity, Clinic, EmailOutbox, SubscriptionPayment, User
 from ..subscriptions import iso, sub_state
 from ..security import new_link_token
@@ -168,8 +168,7 @@ def outbox(db: Session = Depends(get_db)):
 
 @router.get("/email-status")
 def email_status():
-    return {"configured": smtp_configured(), "host": settings.SMTP_HOST, "port": settings.SMTP_PORT,
-            "security": settings.SMTP_SECURITY, "from": settings.SMTP_FROM, "frontend_url": settings.FRONTEND_URL}
+    return {"configured": email_configured(), "provider": "Resend", "from": settings.RESEND_FROM, "frontend_url": settings.FRONTEND_URL}
 
 
 class TestMail(BaseModel):

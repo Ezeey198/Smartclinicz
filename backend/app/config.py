@@ -82,18 +82,14 @@ class Settings:
     # The AI assistant page uses the Anthropic API.
     ANTHROPIC_API_KEY = _env("ANTHROPIC_API_KEY")
     AI_MODEL = _env("AI_MODEL", "claude-sonnet-5-5")
-    SMTP_HOST = _env("SMTP_HOST")
-    SMTP_PORT = int(_env("SMTP_PORT", "587") or 587)
-    SMTP_SECURITY = (_env("SMTP_SECURITY", "starttls") or "starttls").lower()  # starttls (587) | ssl (465) | none
-    SMTP_USER = _env("SMTP_USER")
-    SMTP_PASSWORD = _env("SMTP_PASSWORD")
-    SMTP_FROM = _env("SMTP_FROM", "ClinicPro <no-reply@clinicpro.local>")
+    # Email goes out through Resend (resend.com), over HTTPS. The sender address must be on a domain verified in Resend.
+    RESEND_API_KEY = _env("RESEND_API_KEY")
+    RESEND_FROM = _env("RESEND_FROM", "ClinicPro <onboarding@resend.dev>")
+    RESEND_REPLY_TO = _env("RESEND_REPLY_TO")
     SUPERADMIN_NAME = os.getenv("SUPERADMIN_NAME", "System Administrator")
     SUPERADMIN_EMAIL = os.getenv("SUPERADMIN_EMAIL", "superadmin@clinicpro.local")
     SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD", "ChangeMe123!")
 
 
 settings = Settings()
-if "gmail" in settings.SMTP_HOST.lower():
-    settings.SMTP_PASSWORD = settings.SMTP_PASSWORD.replace(" ", "")   # Google shows app passwords in groups of four
 

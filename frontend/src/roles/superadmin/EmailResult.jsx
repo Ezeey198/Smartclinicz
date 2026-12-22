@@ -5,7 +5,7 @@ export default function EmailResult({ clinic, emails, onClose }) {
   const [copied, setCopied] = useState("");
   const failed = emails.filter((e) => !e.sent);
   const copy = async (l) => { try { await navigator.clipboard.writeText(l); setCopied(l); } catch { /* clipboard blocked */ } };
-  const reason = (e) => e.error || "email sending is not set up (SMTP_HOST is empty in backend/.env)";
+  const reason = (e) => e.error || "email sending is not set up (RESEND_API_KEY is empty)";
   return (
     <Modal title={clinic.name} onClose={onClose}>
       <div className="detail-top"><Band code={clinic.code} cls={clinic.clinic_class} size="lg" /><span className="sub">This clinic's code</span></div>

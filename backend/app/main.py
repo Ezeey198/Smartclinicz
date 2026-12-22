@@ -73,9 +73,9 @@ def init_database() -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from .emailer import smtp_configured
+    from .emailer import email_configured
     print(f"ClinicPro API {APP_VERSION}", flush=True)
-    print(f"Email: sending through {settings.SMTP_HOST}:{settings.SMTP_PORT}" if smtp_configured() else "Email: SMTP_HOST is empty, so emails are only stored in the Email outbox (superadmin).", flush=True)
+    print("Email: sending through Resend." if email_configured() else "Email: RESEND_API_KEY is empty, so emails are only stored in the Email outbox (superadmin).", flush=True)
     print(f"Links in emails open: {settings.FRONTEND_URL}", flush=True)
     print(f"Websites allowed to use this API: {'any' if _any else ', '.join(sorted(_origins))}", flush=True)
     if settings.DATABASE_URL.startswith("sqlite") and not settings.FRONTEND_URL.startswith("http://localhost"):
