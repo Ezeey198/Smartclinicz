@@ -291,6 +291,13 @@ def receive_purchase(pid: int, body: ReceiveIn, user=Depends(staff), db: Session
         wallet_post(db, user.clinic, user, "stock_purchase", -cost, method="wallet", reference=p.ref_no, description=f"Delivery on {p.ref_no} from {p.supplier_name}")
         p.paid_from_wallet = True
     log(db, user, "pharmacy", "received", f"{user.full_name} received a delivery on {p.ref_no} from {p.supplier_name}: {', '.join(got)}", {"purchase": p.ref_no, "cost": cost, "paid_from_wallet": body.pay_from_wallet})
+    try:
+        from ..models import StockRequest
+        if p.status == "received":
+            for sr in db.query(StockRequest).filter(StockRequest.clinic_id == user.clinic_id, StockRequest.purchase_id == p.id, StockRequest.status == "bought"):
+                sr.status = "received"
+    except Exception:
+        pass
     tell_admin(db, user, "Medicines received", f"{p.ref_no} from {p.supplier_name}: {', '.join(got)} (UGX {cost:,.0f})", "/app/purchases")
     db.commit()
     flush_sms()

@@ -39,7 +39,7 @@ def enabled_roles(clinic):
 _B = ["patients", "appointments", "visits", "lab", "pharmacy", "inventory", "billing", "prices", "accounts"]
 # Records kept by the nurse, the receptionist and the accountant (see routers/ops.py and routers/finops.py).
 OPS_MODULES = ["nursing_assess", "med_admin", "injections", "wound_care", "procedures", "specimens_nurse", "nursing_notes", "queue", "complaints", "referral_desk", "exits",
-               "suppliers", "supplier_bills", "bank_accounts", "bank_entries", "budgets", "refunds", "payroll_sheets", "my_activity", "reports_ops"]
+               "suppliers", "supplier_bills", "stock_requests", "bank_accounts", "bank_entries", "budgets", "refunds", "payroll_sheets", "my_activity", "reports_ops"]
 CLASS_MODULES = {"B": _B + ["cases", "clinical", "labwork"] + OPS_MODULES, "A": _B + ["imaging", "hr", "payroll", "clinical", "labwork"] + OPS_MODULES}
 CLASS_MODULES["P"] = ["products", "suppliers", "purchases", "sales", "accounts", "returns", "stocktake", "registers", "finance"]
 CLASS_NAMES = {"A": "Clinic", "B": "Clinic", "P": "Pharmacy"}   # shown to people; the clinic class itself is internal
@@ -104,6 +104,8 @@ MODULE_ACCESS = {
     "complaints": {"write": ["receptionist"], "read": []},
     "exits": {"write": ["receptionist"], "read": ["nurse", "doctor"]},
     "referral_desk": {"write": ["nurse", "receptionist", "doctor"], "read": []},   # the nurse refers clinically; the receptionist arranges it administratively
+    # the pharmacist asks for stock; the clinic admin approves and buys it
+    "stock_requests": {"write": ["pharmacist"], "read": ["doctor", "lab_technician"]},
     # accounting
     "suppliers": {"write": ["accountant"], "read": []},
     "supplier_bills": {"write": ["accountant"], "read": []},

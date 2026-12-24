@@ -1306,3 +1306,10 @@ PayrollSheet = _record_table("PayrollSheet", "payroll_sheets", {
     "staff_id": Column(Integer, ForeignKey("users.id"), index=True), "month": S(10), "basic": Column(Float, default=0), "allowances": Column(Float, default=0),
     "deductions": Column(Float, default=0), "net": Column(Float, default=0), "note": S(300), "status": Column(String(20), default="draft"),
     "authorized_by": S(150), "salary_payment_id": Column(Integer)}, patient=False)                              # draft | authorized | paid
+
+# ---- the pharmacist asks for stock, the clinic admin approves and buys it, the pharmacist receives the delivery
+StockRequest = _record_table("StockRequest", "stock_requests", {
+    "item_id": Column(Integer, index=True), "item_name": S(200), "quantity": Column(Float, default=0), "unit": S(30), "urgency": Column(String(20), default="normal"),
+    "reason": S(300), "status": Column(String(20), default="requested"), "decided_by": S(150), "decided_at": Column(DateTime), "decision_note": S(300),
+    "supplier_id": Column(Integer), "supplier_name": S(200), "unit_cost": Column(Float), "total_cost": Column(Float), "purchase_id": Column(Integer), "purchase_ref": S(30)},
+    patient=False)                                                                   # requested | rejected | bought | received

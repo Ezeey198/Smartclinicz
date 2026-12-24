@@ -16,7 +16,7 @@ from ..activity import log
 from ..database import get_db
 from ..deps import clinic_member, module_guard
 from ..models import (Activity, Appointment, Complaint, ExitRecord, Injection, Invoice, MedAdmin, NurseProcedure, NurseSpecimen, NursingAssessment, NursingNote, Patient,
-                      Prescription, QueueEntry, Referral, Refund, SalaryPayment, SupplierBill, User, Visit, WoundCare, PayrollSheet, BankAccount, BankEntry, Budget)
+                      Prescription, QueueEntry, Referral, Refund, SalaryPayment, SupplierBill, User, Visit, WoundCare, PayrollSheet, BankAccount, BankEntry, Budget, StockRequest, InventoryItem, PharmPurchase, PharmPurchaseLine)
 from ..notify import notify
 from ..opsflow import add_to_queue, today, tell_staff
 from ..wallet import wallet_post
@@ -145,7 +145,24 @@ def _sheet_gate(db, user, o, data):
         raise HTTPException(400, "Only a draft payroll sheet can be changed. Ask the clinic admin to return it if it must be corrected.")
 
 
+def _stock_request_created(db, user, o, data):
+    it = db.query(InventoryItem).filter(InventoryItem.id == o.item_id, InventoryItem.clinic_id == user.clinic_id).first()
+    if not it:
+        raise HTTPException(422, "Choose a medicine or supply from the stock list. If it is new, add it on the Stock page first.")
+    if (o.quantity or 0) <= 0:
+        raise HTTPException(422, "Enter how many are needed.")
+    o.item_name, o.unit, o.status = it.name, it.unit, "requested"
+    tell_staff(db, user.clinic_id, ("admin",), "Stock requested", f"{user.full_name} asked for {o.quantity:g} {it.unit or ''} {it.name}.".replace("  ", " "), link="/app/approvals", kind="pharmacy")
+
+
+def _stock_request_gate(db, user, o, data):
+    if o.status != "requested":
+        raise HTTPException(400, "Only a request that is still waiting can be changed.")
+
+
 routers = [
+    make_router("stock_requests", StockRequest, {"item_id": "int", "quantity": "float", "urgency": "str", "reason": "str"},
+                required=["item_id", "quantity"], author="recorded_by", noun="stock request", after_create=_stock_request_created, gate=_stock_request_gate),
     # ---------------------------------------------------------------- nurse
     make_router("nursing_assess", NursingAssessment,
                 {"patient_id": "int", "encounter_id": "int", "complaints": "str", "general_condition": "str", "consciousness": "str", "pain_score": "str", "mobility": "str", "skin": "str",
@@ -203,6 +220,56 @@ admin_only = lambda user: (_ for _ in ()).throw(HTTPException(403, "Only the cli
 
 
 # ------------------------------------------------------------------ approvals (clinic admin) and processing (accountant)
+@router.post("/stock_requests/{rid}/reject")
+def reject_stock_request(rid: int, payload: dict = Body(default={}), user=Depends(clinic_member), db: Session = Depends(get_db)):
+    admin_only(user)
+    o = db.query(StockRequest).filter(StockRequest.id == rid, StockRequest.clinic_id == user.clinic_id).first()
+    if not o or o.status != "requested":
+        raise HTTPException(400, "This request is not waiting for a decision.")
+    o.status, o.decided_by, o.decided_at, o.decision_note = "rejected", user.full_name, now(), (payload.get("note") or "").strip()[:300] or None
+    log(db, user, "stock_requests", "rejected", f"{user.full_name} turned down the request for {o.item_name} ({o.quantity:g})")
+    tell_staff(db, user.clinic_id, ("pharmacist",), "Stock request declined", f"{o.item_name}: {o.decision_note or 'no reason given'}", link="/app/request-stock")
+    db.commit()
+    return ser(o)
+
+
+@router.post("/stock_requests/{rid}/buy")
+def buy_stock_request(rid: int, payload: dict = Body(...), user=Depends(clinic_member), db: Session = Depends(get_db)):
+    """The admin approves and buys: a purchase order is made with the supplier and price, optionally paid from the clinic wallet now. The pharmacist then receives the delivery."""
+    admin_only(user)
+    from .pharmdesk import _today
+    from ..models import Supplier
+    from .. import stockkeeping as sk
+    o = db.query(StockRequest).filter(StockRequest.id == rid, StockRequest.clinic_id == user.clinic_id).first()
+    if not o or o.status != "requested":
+        raise HTTPException(400, "This request is not waiting for a decision.")
+    sup = db.query(Supplier).filter(Supplier.id == payload.get("supplier_id"), Supplier.clinic_id == user.clinic_id).first()
+    if not sup:
+        raise HTTPException(422, "Choose the supplier you are buying from.")
+    try:
+        qty, cost = float(payload.get("quantity") or o.quantity), float(payload.get("unit_cost"))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Enter the price of one unit.")
+    if qty <= 0 or cost < 0:
+        raise HTTPException(422, "Enter a quantity above zero and a price of zero or more.")
+    it = db.get(InventoryItem, o.item_id)
+    p = PharmPurchase(clinic_id=user.clinic_id, ref_no=sk.next_code(db, PharmPurchase, PharmPurchase.ref_no, user.clinic_id, "PUR"), supplier_id=sup.id, supplier_name=sup.name,
+                      purchase_date=_today(), notes=f"Requested by {o.recorded_by}: {o.reason or 'no reason given'}"[:300], created_by=user.full_name, status="ordered")
+    db.add(p)
+    db.flush()
+    db.add(PharmPurchaseLine(clinic_id=user.clinic_id, purchase_id=p.id, item_id=o.item_id, item_name=o.item_name, qty_ordered=qty, unit_cost=cost))
+    p.total = round(qty * cost, 2)
+    if payload.get("pay_from_wallet"):
+        wallet_post(db, user.clinic, user, "stock_purchase", -p.total, method="wallet", reference=p.ref_no, description=f"Stock bought from {sup.name}: {o.item_name} x{qty:g}")
+        p.paid_from_wallet = True
+    o.status, o.decided_by, o.decided_at = "bought", user.full_name, now()
+    o.supplier_id, o.supplier_name, o.unit_cost, o.total_cost, o.purchase_id, o.purchase_ref, o.quantity = sup.id, sup.name, cost, p.total, p.id, p.ref_no, qty
+    log(db, user, "stock_requests", "bought", f"{user.full_name} approved and bought {o.item_name} x{qty:g} from {sup.name} ({p.ref_no}, UGX {p.total:,.0f})", {"paid_from_wallet": bool(p.paid_from_wallet)})
+    tell_staff(db, user.clinic_id, ("pharmacist",), "Stock approved and bought", f"{o.item_name} x{qty:g} from {sup.name} ({p.ref_no}). Receive it when it arrives.", link="/app/request-stock", kind="pharmacy")
+    db.commit()
+    return ser(o)
+
+
 @router.post("/refunds/{rid}/decide")
 def decide_refund(rid: int, payload: dict = Body(...), user=Depends(clinic_member), db: Session = Depends(get_db)):
     admin_only(user)

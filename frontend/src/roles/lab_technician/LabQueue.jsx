@@ -12,18 +12,18 @@ const TABS = [["requested", "New requests", ["requested"]], ["collect", "To coll
   ["verify", "To verify", ["resulted"]], ["release", "To release", ["verified"]], ["released", "Released", ["released"]]];
 
 // The laboratory queue. A request goes: new > accepted > specimen collected > received > tested > result entered > verified > released. The radiologist's imaging queue is separate.
-export default function LabQueue({ department = "lab" }) {
-  return department === "radiology" ? <ImagingQueue /> : <LabWorkflow />;
+export default function LabQueue({ department = "lab", doctorOnly = false }) {
+  return department === "radiology" ? <ImagingQueue /> : <LabWorkflow doctorOnly={doctorOnly} />;
 }
 
-function LabWorkflow() {
+function LabWorkflow({ doctorOnly }) {
   const [rows, setRows] = useState(null);
   const [tab, setTab] = useState("requested");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
   const [walk, setWalk] = useState(false);
   const m = useMsg();
-  const load = () => api.get("/labwork/orders").then((r) => setRows(r.data)).catch((e) => m.bad(errMsg(e)));
+  const load = () => api.get("/labwork/orders").then((r) => setRows(doctorOnly ? r.data.filter((o) => o.case_no) : r.data)).catch((e) => m.bad(errMsg(e)));
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
   const counts = useMemo(() => Object.fromEntries(TABS.map(([k, , st]) => [k, (rows || []).filter((r) => st.includes(r.stage)).length])), [rows]);
   if (!rows) return <Spinner />;
@@ -32,8 +32,8 @@ function LabWorkflow() {
     .sort((a, b) => (b.priority === "urgent") - (a.priority === "urgent") || (tab === "released" ? b.id - a.id : a.id - b.id));
   return (
     <>
-      <PageHead title="Lab queue" sub="Work each request through its steps: accept it, collect and label the specimen, receive it, test it, enter and verify the result, then release it to the doctor.">
-        <button className="btn primary" onClick={() => setWalk(true)}><Plus size={16} />Walk-in test</button></PageHead>
+      <PageHead title={doctorOnly ? "Doctor queue" : "Lab queue"} sub="Work each request through its steps: accept it, collect and label the specimen, receive it, test it, enter and verify the result, then release it to the doctor.">
+        {!doctorOnly && <button className="btn primary" onClick={() => setWalk(true)}><Plus size={16} />Walk-in test</button>}</PageHead>
       {m.view}
       <TabBar value={tab} onChange={setTab} tabs={TABS.map(([k, l]) => [k, l, k === "released" ? 0 : counts[k]])} />
       <div className="toolbar"><input className="input search" placeholder="Search patient, test, specimen number or case" value={q} onChange={(e) => setQ(e.target.value)} /></div>

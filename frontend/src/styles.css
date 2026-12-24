@@ -467,3 +467,14 @@ button.link { background: none; border: 0; padding: 0; font: inherit; color: var
 /* landing: no photos means the map takes the whole page; with fewer than four photos there are fewer boxes */
 .landing.map-only { grid-template-columns: 1fr; }
 .tiles.n1 { grid-template-columns: 1fr; grid-template-rows: 1fr; } .tiles.n2 { grid-template-columns: 1fr; } .tiles.n3 .tile:nth-child(3) { grid-column: 1 / -1; }
+
+/* ---------- one sidebar item, several tabs ---------- */
+.page-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; padding: 5px; width: fit-content; max-width: 100%; border-radius: 14px; background: rgba(120, 140, 150, .13); }
+.page-tabs button { border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 13.5px; padding: 8px 16px; border-radius: 10px; color: var(--muted, #556); cursor: pointer; transition: background .15s, color .15s; }
+.page-tabs button:hover { color: var(--ink, #1b2a33); } .page-tabs button.on { background: #fff; color: var(--lagoon-d, #0e7c86); box-shadow: 0 1px 5px rgba(0, 0, 0, .14); }
+.wallet-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.wallet-group { text-align: left; border: 2px solid transparent; border-radius: 16px; padding: 14px 16px; background: var(--card, #fff); box-shadow: 0 1px 6px rgba(0, 0, 0, .09); font: inherit; color: inherit; cursor: pointer; display: grid; gap: 4px; }
+.wallet-group:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .14); } .wallet-group.on { border-color: var(--lagoon-d, #0e7c86); }
+.wallet-group h4 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; } .wallet-group .big { font-size: 22px; font-weight: 800; } .wallet-group small { color: var(--muted, #667); }
+.wallet-group .ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-content: center; color: #fff; }
+.wallet-group.cash .ico { background: #2e9b5b; } .wallet-group.wallet .ico { background: #0e7c86; } .wallet-group.mobile_money .ico { background: #f0a500; } .wallet-group.other .ico { background: #6b7a86; }

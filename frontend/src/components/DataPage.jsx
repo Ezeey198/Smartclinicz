@@ -45,7 +45,7 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
     if (types.has("staff")) fill("staff", "/clinic/staff");
     // A field can name where its choices come from: source = { url, value, label(row), filter(row) }.
     (fields || []).filter((f) => f.source).forEach((f) => api.get(f.source.url).then((r) => setLists((l) => ({ ...l,
-      [f.name]: r.data.filter(f.source.filter || (() => true)).map((x) => ({ value: x[f.source.value || "id"], label: f.source.label(x) })) }))).catch(() => {}));
+      [f.name]: (f.source.pick ? f.source.pick(r.data) : r.data).filter(f.source.filter || (() => true)).map((x) => ({ value: x[f.source.value || "id"], label: f.source.label(x) })) }))).catch(() => {}));
   }, []);
 
   const patch = async (row, body, ok = "Updated.") => {

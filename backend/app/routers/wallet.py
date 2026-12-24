@@ -15,6 +15,36 @@ from .records import ser
 router = APIRouter(prefix="/wallet", tags=["wallet"])
 
 
+GROUPS = ("cash", "wallet", "mobile_money", "other")
+
+
+def method_group(m):
+    """Where the money moved: cash in hand, the clinic wallet itself (spending from it), mobile money (MTN, Airtel), or other (card, bank)."""
+    m = (m or "").lower().replace(" ", "_")
+    if m == "cash":
+        return "cash"
+    if m in ("mobile_money", "momo", "mtn", "airtel", "mobile"):
+        return "mobile_money"
+    if m in ("", "wallet"):
+        return "wallet"
+    return "other"
+
+
+def _groups(db, cid, *f):
+    start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    g = {k: {"money_in": 0.0, "money_out": 0.0, "today_in": 0.0, "today_out": 0.0, "count": 0} for k in GROUPS}
+    for method, amount, at in db.query(WalletTx.method, WalletTx.amount, WalletTx.created_at).filter(WalletTx.clinic_id == cid, *f):
+        x = g[method_group(method)]
+        a = float(amount or 0)
+        x["count"] += 1
+        x["money_in" if a > 0 else "money_out"] += abs(a)
+        if at and at >= start:
+            x["today_in" if a > 0 else "today_out"] += abs(a)
+    for x in g.values():
+        x["net"] = round(x["money_in"] - x["money_out"], 2)
+    return g
+
+
 def _sum(db, cid, *f):
     return float(db.query(func.coalesce(func.sum(WalletTx.amount), 0)).filter(WalletTx.clinic_id == cid, *f).scalar() or 0)
 
@@ -27,6 +57,7 @@ def summary(user=Depends(clinic_member), db: Session = Depends(get_db)):
     out = {"can_see_balance": see, "can_topup": user.role in TOPUP_ROLES, "balance": (user.clinic.wallet_balance or 0) if see else None,
            "mine_in": _sum(db, cid, mine, WalletTx.amount > 0), "mine_out": -_sum(db, cid, mine, WalletTx.amount < 0),
            "mine_count": db.query(WalletTx).filter(WalletTx.clinic_id == cid, mine).count()}
+    out["groups"] = _groups(db, cid, *( [] if see else [mine] ))        # the money split by how it moved; staff without the money role see only what passed through them
     if see:
         out["today_in"] = _sum(db, cid, WalletTx.amount > 0, WalletTx.created_at >= start)
         out["today_out"] = -_sum(db, cid, WalletTx.amount < 0, WalletTx.created_at >= start)
@@ -39,7 +70,7 @@ def transactions(scope: str = "mine", user=Depends(clinic_member), db: Session =
     q = db.query(WalletTx).filter(WalletTx.clinic_id == user.clinic_id)
     if scope != "all" or not see:
         q = q.filter(WalletTx.user_id == user.id)
-    rows = [ser(t) for t in q.order_by(WalletTx.id.desc()).limit(300)]
+    rows = [{**ser(t), "group": method_group(t.method)} for t in q.order_by(WalletTx.id.desc()).limit(300)]
     if not see:
         for r in rows:
             r["balance_after"] = None
