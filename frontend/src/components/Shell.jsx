@@ -18,13 +18,15 @@ import Profile from "../roles/shared/Profile";
 import Notifications from "../roles/shared/Notifications";
 import Chat from "../roles/shared/Chat";
 import AiAssistant from "../roles/shared/AiAssistant";
-import ClinicBrand, { Badge } from "./ClinicBrand";
-import { Band, Notice, fmtStamp, ugx } from "./ui";
+import { Badge } from "./ClinicBrand";
+import { fmtStamp, ugx } from "./ui";
 
 const Logo = () => (
   <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0E7C86" /><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff" /></svg>
 );
 const MONEY_ROLES = ["admin", "accountant", "pharmacist"];
+const TONES = { OVERVIEW: "slate", "PATIENT CARE": "purple", "FRONT DESK": "indigo", LABORATORY: "purple", PHARMACY: "navy", BILLING: "navy", BOOKS: "navy", REPORTING: "navy", "FINANCE AND STOCK": "navy", GOVERNANCE: "slate", CLINIC: "indigo", COMMUNICATION: "slate" };
+const titleCase = (t) => t.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 // One shell for every signed-in user. What it shows comes from that role's own folder in /roles.
 export default function Shell() {
@@ -41,7 +43,7 @@ export default function Shell() {
 
   useEffect(() => setOpen(false), [loc.pathname]);
   useEffect(() => {                                        // this account's colour theme (other accounts are not affected)
-    document.documentElement.dataset.theme = user.theme || "teal";
+    document.documentElement.dataset.theme = user.theme || "blue";
     return () => { delete document.documentElement.dataset.theme; };
   }, [user.theme]);
   useEffect(() => {
@@ -67,9 +69,18 @@ export default function Shell() {
   // The sidebar and pages are every role's put together, so a person with several roles can do everything each of them can (see roles/merge.js),
   // plus Chat for everyone in a clinic.
   const merged = mergeRoles(entries, base);
-  const items = [...merged.nav, ...(user.is_superadmin ? [] : [{ to: "/app/chat", label: "Chat", icon: "MessagesSquare" }])]
+  const items = [...merged.nav, ...(user.is_superadmin ? [] : [{ to: "/app/chat", label: "Chats", icon: "MessagesSquare", group: "COMMUNICATION" }])]
     .filter((i, n, all) => i.label !== "My account" && all.findIndex((x) => x.to === i.to) === n)
     .filter((i) => !i.module || user.modules?.[i.module]);
+  // The sidebar is split into named sections, in the order they first appear. A role with no sections (superadmin, pharmacy accounts) gets one plain list.
+  const grouped = items.some((i) => i.group);
+  const sections = [];
+  items.forEach((i) => { const g = grouped ? i.group || "MORE" : ""; let sec = sections.find((x) => x.name === g); if (!sec) { sec = { name: g, items: [] }; sections.push(sec); } sec.items.push(i); });
+  const here = items.filter((i) => loc.pathname === i.to || (i.to !== "/app" && i.to !== "/super" && loc.pathname.startsWith(i.to + "/"))).sort((a, b) => b.to.length - a.to.length)[0] || items.find((i) => i.end && loc.pathname === i.to);
+  const isHome = loc.pathname === base || loc.pathname === base + "/";
+  const pageTitle = isHome ? `${user.role_label || "Dashboard"} dashboard` : here?.label.replace(/ \(.*\)$/, "") || (loc.pathname.endsWith("/profile") ? "My profile" : loc.pathname.endsWith("/notifications") ? "Notifications" : loc.pathname.endsWith("/ai") ? "Assistant" : "");
+  const crumbs = [user.clinic?.name || "System administration", ...(isHome ? [] : [here?.group && titleCase(here.group), here?.label.replace(/ \(.*\)$/, "") || pageTitle]).filter(Boolean)];
+  const tone = TONES[here?.group] || "slate";
   const index = merged.dashboards.length === 0 ? [] : [{ index: true, element: <DashboardStack parts={merged.dashboards} /> }];
   const common = [{ path: "profile", element: <Profile /> }, { path: "notifications", element: <Notifications /> }, ...(user.is_superadmin ? [] : [{ path: "chat", element: <Chat /> }, { path: "ai", element: <AiAssistant /> }])];
   const taken = new Set(merged.routes.map((r) => r.path));
@@ -77,42 +88,48 @@ export default function Shell() {
 
   return (
     <div className="shell">
+      {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <aside className={`side ${open ? "open" : ""}`}>
-        {user.clinic ? <ClinicBrand clinic={user.clinic} /> : <div className="brand"><Logo />ClinicPro</div>}
-        <div className="side-clinic">
-          {user.clinic ? <Band code={user.clinic.code} cls={user.clinic.clinic_class} /> : <div className="cname">System administration</div>}
-          {wallet != null && <NavLink to="/app/wallet" className="wallet-chip"><Icons.Wallet size={15} />Wallet <b>{ugx(wallet)}</b></NavLink>}
+        <div className="side-brand">
+          {user.clinic ? <Badge clinic={user.clinic} size={42} /> : <Logo />}
+          <div><b>{user.clinic ? user.clinic.name : "ClinicPro"}</b><small>{user.is_superadmin ? "System administration" : user.role_label}</small></div>
         </div>
         <nav>
-          {items.map((i) => {
-            const Icon = Icons[i.icon] || Icons.Circle;
-            return (
-              <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => "nav" + (isActive ? " on" : "")}>
-                <Icon size={18} />{i.label}{i.badge === "alerts" && count > 0 && <span className="badge">{count}</span>}
-              </NavLink>
-            );
-          })}
+          {sections.map((sec) => (
+            <div className="nav-group" key={sec.name || "all"}>
+              {sec.name && <div className="nav-title">{sec.name}</div>}
+              {sec.items.map((i) => {
+                const Icon = Icons[i.icon] || Icons.Circle;
+                return (
+                  <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => "nav" + (isActive ? " on" : "")}>
+                    <Icon size={18} />{i.label}{i.badge === "alerts" && count > 0 && <span className="badge">{count}</span>}
+                  </NavLink>
+                );
+              })}
+            </div>))}
         </nav>
-        <div className="me">
-          <div><b>{user.full_name}</b><small>{user.role_label}</small></div>
-          <button className="icon-btn light" title="Sign out" aria-label="Sign out" onClick={() => { logout(); nav("/"); }}><Icons.LogOut size={18} /></button>
+        <div className="side-foot">
+          {wallet != null && <NavLink to="/app/wallet" className="wallet-chip"><Icons.Wallet size={15} />Wallet <b>{ugx(wallet)}</b></NavLink>}
+          <div className="status"><i />{user.clinic ? <>ClinicPro · <span>{user.clinic.code}</span></> : "ClinicPro system"}</div>
         </div>
       </aside>
       <div className="col">
       <header className="hdr">
         <div className="hdr-left">
           <button className="icon-btn hdr-menu" onClick={() => setOpen(!open)} aria-label="Menu"><Icons.Menu size={20} /></button>
-          {user.clinic && <div className="hdr-brand"><Badge clinic={user.clinic} size={30} /><b>{user.clinic.name}</b></div>}
-          <ThemePicker />
+          <div className="hdr-title"><h2>{pageTitle}</h2><nav className="crumbs" aria-label="Breadcrumb">{crumbs.map((c, n) => <span key={n}>{n > 0 && <i>/</i>}{c}</span>)}</nav></div>
         </div>
         <div className="hdr-right">
           {!user.is_superadmin && !expired && <ClockIn />}
+          <ThemePicker />
           <NotificationBell base={base} />
-          <button className="avatar-btn" onClick={() => nav(`${base}/profile`)} title="My profile" aria-label="Open my profile"><Avatar user={user} size={38} /></button>
-          <button type="button" className="logout-btn" title="Log out" aria-label="Log out" onClick={() => { logout(); nav("/"); }}><Icons.LogOut size={16} /><span>Log out</span></button>
+          <button className="who" onClick={() => nav(`${base}/profile`)} title="My profile" aria-label="Open my profile">
+            <Avatar user={user} size={38} /><span><b>{user.full_name}</b><small>{user.role_label}</small></span>
+          </button>
+          <button type="button" className="logout-btn" title="Sign out" aria-label="Sign out" onClick={() => { logout(); nav("/"); }}>Sign out</button>
         </div>
       </header>
-      <main className="main">
+      <main className="main" data-tone={tone}>
         {expired && <div className="sub-banner warn"><span><b>Clinic inactive:</b> the subscription has ended. Staff cannot sign in until you renew.</span></div>}
         {isAdmin && !expired && user.clinic && sub?.state === "active" && <SubscriptionBanner />}
         <Routes>

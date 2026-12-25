@@ -6,7 +6,7 @@ from ..deps import current_user
 from .auth import me_payload
 
 router = APIRouter(prefix="/profile", tags=["profile"])
-THEMES = ("teal", "ocean", "forest", "violet", "sunset", "rose", "slate")
+THEMES = ("blue", "teal", "ocean", "forest", "violet", "sunset", "rose", "slate")
 
 
 @router.patch("")

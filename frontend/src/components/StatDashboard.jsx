@@ -1,6 +1,7 @@
 // Role dashboards pass in which numbers, lists and shortcuts matter for them.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
 import api from "../api";
 import { useAuth } from "../auth";
 import { Empty, PageHead, Pill, Spinner, money } from "./ui";
@@ -10,7 +11,8 @@ export default function StatDashboard({ intro, stats = [], list, listTitle, list
   const link = useRoleLink();
   const { user } = useAuth();
   const [d, setD] = useState(null);
-  useEffect(() => { api.get("/clinic/dashboard").then((r) => setD(r.data)); }, []);
+  const load = () => api.get("/clinic/dashboard").then((r) => setD(r.data));
+  useEffect(() => { load(); }, []);
   if (!d) return <Spinner />;
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -19,7 +21,7 @@ export default function StatDashboard({ intro, stats = [], list, listTitle, list
 
   return (
     <>
-      <PageHead title={`${hello}, ${user.full_name.split(" ")[0]}`} sub={intro || `${user.clinic.name} · ${user.role_label}`} />
+      <PageHead title={`${hello}, ${user.full_name.split(" ")[0]}`} sub={intro || `${user.clinic.name} · ${user.role_label}`}><button className="btn ghost" onClick={load}><RefreshCw size={15} />Refresh</button></PageHead>
       {shown.length > 0 && <div className="strip">{shown.map(([k, l, kind]) => (
         <div key={k} className="strip-item"><b>{kind === "money" ? money(d[k]) : d[k]}</b><span>{l}</span></div>))}</div>}
       {rows && (
@@ -38,8 +40,8 @@ export default function StatDashboard({ intro, stats = [], list, listTitle, list
       )}
       {links.length > 0 && (
         <>
-          <h3 className="section">Your work</h3>
-          <div className="quick">{links.filter(([, , , m]) => !m || user.modules?.[m]).map(([to, t, s]) => <Link key={to} to={link(to)}>{t}<small>{s}</small></Link>)}</div>
+          <div className="eyebrow-label">Manage</div>
+          <div className="quick">{links.filter(([, , , m]) => !m || user.modules?.[m]).map(([to, t, s]) => <Link key={to} to={link(to)}><b>{t}</b><small>{s}</small><em>Open →</em></Link>)}</div>
         </>
       )}
     </>

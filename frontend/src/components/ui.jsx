@@ -19,7 +19,7 @@ export const Band = ({ code, size }) => {
   return <span className={`band ${ph ? "p" : "b"} ${size || ""}`}><b>{ph ? "Rx" : "+"}</b><span>{code}</span></span>;
 };
 
-export function Modal({ title, onClose, children, wide }) {
+export function Modal({ title, sub, onClose, children, wide }) {
   useEffect(() => {
     const h = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -28,15 +28,16 @@ export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide === "xl" ? "xl" : wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+        <div className="modal-head"><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div><button className="icon-btn close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
         <div className="modal-body">{children}</div>
       </div>
     </div>
   );
 }
 
-export const PageHead = ({ title, sub, children }) => (
-  <div className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></div>
+// The banner at the top of every page: the page's name, what it is for, and its main actions on the right.
+export const PageHead = ({ title, sub, eyebrow, children }) => (
+  <div className="hero page-head"><div className="hero-text">{eyebrow && <span className="eyebrow">{eyebrow}</span>}<h1>{title}</h1>{sub && <p>{sub}</p>}</div><div className="actions">{children}</div></div>
 );
 export const Notice = ({ tone = "info", children }) => <div className={`notice ${tone}`}>{children}</div>;
 export const Empty = ({ text, children }) => (
@@ -49,7 +50,7 @@ export function Input({ label: l, full, hint, children, voice = true, ...p }) {
   const box = useRef(null);
   return (
     <label className={`fld ${full ? "full" : ""}`} ref={box}>
-      <span>{l}</span>
+      <span>{l}{p.required && <i className="req" aria-hidden="true"> *</i>}</span>
       <span className="vrow">
         {children || <input className="input" {...p} />}
         {voice && <VoiceMic getControl={() => box.current?.querySelector("textarea, input, select")} />}

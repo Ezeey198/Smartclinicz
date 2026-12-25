@@ -36,11 +36,11 @@ export default function FormModal({ module, single, fields, defaults = {}, row, 
   };
 
   return (
-    <Modal title={readOnly ? `View ${single}` : `${isNew ? "New" : "Edit"} ${single}`} onClose={onClose} wide>
+    <Modal title={readOnly ? `View ${single}` : `${isNew ? "New" : "Edit"} ${single}`} sub={readOnly ? "The details of this record." : "Fill in the details and save. Fields marked with * are required."} onClose={onClose} wide>
       <form onSubmit={submit}>
         <fieldset disabled={readOnly}>
           <div className="grid2">
-            {fields.filter((x) => !(x.editOnly && isNew)).map((x) => <Input key={x.name} label={x.label} full={x.full}>{control(x)}</Input>)}
+            {fields.filter((x) => !(x.editOnly && isNew)).map((x) => <Input key={x.name} label={x.label} full={x.full} required={!readOnly && (x.required || x.type === "patient" || x.type === "staff")}>{control(x)}</Input>)}
           </div>
         </fieldset>
         {err && <Notice tone="error">{err}</Notice>}

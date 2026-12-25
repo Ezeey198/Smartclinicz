@@ -14,11 +14,11 @@ import Account from "../shared/Account";
 
 export default {
   nav: [
-    { to: "/app", label: "Dashboard", icon: "LayoutDashboard", end: true },
-    { to: "/app/desk", label: "Patient desk", icon: "ClipboardPlus", module: "cases" },
-    { to: "/app/appointments", label: "Appointments", icon: "CalendarDays" },
-    { to: "/app/lab-queue", label: "Lab queues", icon: "FlaskConical", module: "labwork" },
-    { to: "/app/chat", label: "Chats", icon: "MessagesSquare" },
+    { to: "/app", label: "Dashboard", group: "OVERVIEW", icon: "LayoutDashboard", end: true },
+    { to: "/app/desk", label: "Patient desk", group: "PATIENT CARE", icon: "ClipboardPlus", module: "cases" },
+    { to: "/app/appointments", label: "Appointments", group: "PATIENT CARE", icon: "CalendarDays" },
+    { to: "/app/lab-queue", label: "Lab queues", group: "PATIENT CARE", icon: "FlaskConical", module: "labwork" },
+    { to: "/app/chat", label: "Chats", group: "COMMUNICATION", icon: "MessagesSquare" },
   ],
   routes: [
     { index: true, element: <Dashboard /> }, { path: "desk", element: <PatientDesk /> }, { path: "clinical", element: <ClinicalRecords /> }, { path: "clinical-report", element: <ClinicalReport /> }, { path: "appointments", element: <Appointments /> }, { path: "consultations", element: <Consultations /> },

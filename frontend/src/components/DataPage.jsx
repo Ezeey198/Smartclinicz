@@ -1,6 +1,6 @@
 // The table-and-form engine. Every role page configures it with its own columns, fields, tabs and actions.
 import { useEffect, useMemo, useState } from "react";
-import { Eye, Pencil, Plus, Stamp as StampIcon, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Search, Stamp as StampIcon, Trash2 } from "lucide-react";
 import api, { errMsg } from "../api";
 import { useAuth } from "../auth";
 import { Empty, Notice, PageHead, Pill, Spinner, fmtDate, fmtDateTime, label, money } from "./ui";
@@ -53,6 +53,7 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
   };
   const ctx = { patch, edit: setEdit, reload: load, notify: setMsg, user };
   const activeTab = tabs?.find((t) => t.key === tab);
+  const inTab = useMemo(() => (rows || []).filter((r) => !activeTab || activeTab.filter(r, user)), [rows, tab]);
   const shown = useMemo(() => (rows || []).filter((r) => (!activeTab || activeTab.filter(r, user)) && (status === "all" || r.status === status)
     && JSON.stringify(Object.values(r)).toLowerCase().includes(q.toLowerCase())), [rows, q, status, tab]);
 
@@ -75,10 +76,16 @@ export default function DataPage({ module, endpoint, title, sub, single, empty, 
           </button>))}
         </div>
       )}
+      {statuses && rows && (
+        <div className="strip cards" role="group" aria-label="Filter by status">
+          {[["all", "All"], ...statuses.map((v) => [v, label(v)])].map(([v, name]) => (
+            <button key={v} type="button" className={`strip-item ${status === v ? "on" : ""}`} onClick={() => setStatus(v)}>
+              <b>{v === "all" ? inTab.length : inTab.filter((r) => r.status === v).length}</b><span>{name}</span>
+            </button>))}
+        </div>)}
       <div className="toolbar">
-        <input className="input search" placeholder={`Search ${title.toLowerCase()}`} value={q} onChange={(e) => setQ(e.target.value)} />
-        {statuses && <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="all">All statuses</option>{statuses.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>}
+        <div className="searchbox"><Search size={17} /><input className="input search" placeholder={`Search ${title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search ${title}`} /></div>
+        {rows && <span className="count">{shown.length} of {rows.length}</span>}
       </div>
       <div className="panel">
         {!rows ? <Spinner /> : shown.length === 0 ? <Empty text={rows.length ? "Nothing matches here." : empty} /> : (
