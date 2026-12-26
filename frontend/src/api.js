@@ -34,7 +34,8 @@ api.interceptors.response.use(
       store.del(TOKEN_KEY);
       if (inWorkspace()) window.location.assign(signInPage());
     }
-    if (e.response?.status === 402 && store.get(TOKEN_KEY) && inWorkspace()) window.location.assign("/app");
+    // 402: the subscription has ended. The app is told to check again, and then shows the renewal screen. (A page reload here could repeat forever.)
+    if (e.response?.status === 402 && store.get(TOKEN_KEY) && inWorkspace()) window.dispatchEvent(new Event("subscription-ended"));
     return Promise.reject(e);
   }
 );

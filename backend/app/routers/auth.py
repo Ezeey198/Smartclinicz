@@ -10,7 +10,7 @@ from ..emailer import deliver, send_account_activation
 from ..models import Clinic, User, role_list
 from ..notify import flush_sms, notify_roles, notify_superadmins
 from ..roles import MODULE_ACCESS, ROLE_LABELS, label_for, module_level
-from ..subscriptions import is_expired, sub_state
+from ..subscriptions import is_expired, sub_state, warn_if_due
 from ..security import create_token, hash_password, new_link_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -66,6 +66,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     if user.failed_logins:
         user.failed_logins = 0
         db.commit()
+    _warn_admin(db, user)
     return {"token": create_token(user.id), "user": me_payload(user)}
 
 
@@ -99,8 +100,19 @@ def _failed_login(db, user) -> bool:
     return locked
 
 
+def _warn_admin(db, user):
+    """The subscription warning is raised when an admin opens the app. A failure here must never stop anyone signing in."""
+    try:
+        if user.role == "admin" and user.clinic_id and user.clinic.status == "active":
+            warn_if_due(db, user.clinic)
+    except Exception as e:
+        db.rollback()
+        print(f"Subscription warning skipped: {e}", flush=True)
+
+
 @router.get("/me")
-def me(user: User = Depends(current_user)):
+def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _warn_admin(db, user)
     return me_payload(user)
 
 

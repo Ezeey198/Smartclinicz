@@ -51,6 +51,7 @@ class Settings:
     INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))
     SUBSCRIPTION_PRICE = float(os.getenv("SUBSCRIPTION_PRICE", "1000"))   # UGX per period
     SUBSCRIPTION_HOURS = int(os.getenv("SUBSCRIPTION_HOURS", "24"))       # length of one paid period
+    SUBSCRIPTION_WARN_DAYS = float(os.getenv("SUBSCRIPTION_WARN_DAYS", "5"))   # the admin is warned this many days before a paid subscription ends
     TRIAL_HOURS = float(os.getenv("TRIAL_HOURS", "2"))                    # free time after a clinic is approved
     PAYMENT_MODE = os.getenv("PAYMENT_MODE", "simulated")                 # simulated | live
     PUBLIC_API_URL = os.getenv("PUBLIC_API_URL", "").rstrip("/")          # https address of this API, lets providers call back

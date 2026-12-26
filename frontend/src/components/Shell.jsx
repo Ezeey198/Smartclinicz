@@ -6,7 +6,7 @@ import { useAuth } from "../auth";
 import { REGISTRY } from "../roles/registry";
 import { mergeRoles } from "../roles/merge";
 import DashboardStack from "./DashboardStack";
-import expiredAdmin from "../roles/admin/expired";
+import ExpiredGate from "./ExpiredGate";
 import Inactive from "./Inactive";
 import SubscriptionBanner from "./SubscriptionBanner";
 import useAlerts from "./useAlerts";
@@ -52,10 +52,11 @@ export default function Shell() {
   }, [loc.pathname, user.role, expired]);
 
   if (expired && !user.is_superadmin && !isAdmin) return <Inactive />;
+  if (expired && !user.is_superadmin) return <ExpiredGate />;          // the admin of an ended subscription: only the renewal page and the wallet
   const keyOf = (r) => (user.clinic?.clinic_class === "P" && r === "admin" ? "pharmacy_admin" : r);
   const labelOf = (r) => user.role_labels?.[r] || r.replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
   // Every role the person holds, main role first; each brings its own pages and sidebar.
-  const entries = expired ? [{ role: "admin", label: "Admin", ...expiredAdmin }] : user.is_superadmin ? [{ role: "superadmin", label: "Superadmin", ...REGISTRY.superadmin }]
+  const entries = user.is_superadmin ? [{ role: "superadmin", label: "Superadmin", ...REGISTRY.superadmin }]
     : roles.map((r) => (REGISTRY[keyOf(r)] ? { role: r, label: labelOf(r), ...REGISTRY[keyOf(r)] } : null)).filter(Boolean);
   const base = user.is_superadmin ? "/super" : "/app";
   if (entries.length === 0) return (
@@ -130,8 +131,7 @@ export default function Shell() {
         </div>
       </header>
       <main className="main" data-tone={tone}>
-        {expired && <div className="sub-banner warn"><span><b>Clinic inactive:</b> the subscription has ended. Staff cannot sign in until you renew.</span></div>}
-        {isAdmin && !expired && user.clinic && sub?.state === "active" && <SubscriptionBanner />}
+        {user.clinic && sub?.state === "active" && (isAdmin || sub.warning) && <SubscriptionBanner />}
         <Routes>
           {routes.map((r) => (r.index ? <Route key="index" index element={r.element} /> : <Route key={r.path} path={r.path} element={r.element} />))}
           <Route path="*" element={<Navigate to={taken.has("activity") ? `${base}/activity` : base} replace />} />

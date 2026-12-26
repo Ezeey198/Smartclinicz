@@ -36,6 +36,8 @@ class Clinic(Base):
     approval_token = Column(String(80), index=True)
     approved_at = Column(DateTime)
     active_until = Column(DateTime)            # subscription / trial end
+    sub_warn_day = Column(String(10))      # the last day the admin was warned that the subscription is about to end (one warning a day)
+    sub_warn_for = Column(DateTime)        # the end date that warning was about (the email goes out once for each end date)
     has_paid = Column(Boolean, default=False)  # False while still on the free trial
     wallet_balance = Column(Float, default=0)
     badge = Column(Text)              # the clinic's badge (logo) as a small image data URL, set by the admin and shown top left of every account

@@ -9,8 +9,9 @@ from .roles import module_level
 from .subscriptions import is_expired
 
 bearer = HTTPBearer(auto_error=False)
-# While a clinic's subscription is expired, only the clinic admin can reach these (to renew).
-ADMIN_WHEN_EXPIRED = ("/api/auth/", "/api/subscription", "/api/wallet", "/api/clinic/profile")
+# While a clinic's subscription has ended, the clinic admin can reach only these: sign-in details, the subscription (to renew) and the wallet (to top up).
+# Nothing else is served, so nothing else may be asked for: the screen for this state calls only these.
+ADMIN_WHEN_EXPIRED = ("/api/auth/", "/api/subscription", "/api/wallet")
 
 
 def current_user(request: Request, creds=Depends(bearer), db: Session = Depends(get_db)) -> User:

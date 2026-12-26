@@ -4,9 +4,19 @@ import { useAuth } from "../../auth";
 import PaymentWaiting from "../../components/PaymentWaiting";
 import TopUpModal from "../../components/TopUpModal";
 import { Empty, Input, Modal, Notice, PageHead, Pill, Spinner, fmtLeft, fmtStamp, label, ugx } from "../../components/ui";
+import { CheckCircle2 } from "lucide-react";
 
-export default function Subscription() {
-  const { refresh } = useAuth();
+// The time left, counting down by itself. It is its own piece so the payment form around it is not redrawn every second.
+function Left({ until }) {
+  const [loadErr, setLoadErr] = useState("");
+  const [done, setDone] = useState(null);       // set when a payment has just switched the clinic back on (gate mode)
+  useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const s = until ? Math.max(0, Math.floor((Date.parse(until) - Date.now()) / 1000)) : 0;
+  return s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : fmtLeft(s);
+}
+
+export default function Subscription({ gate = false }) {
+  const { user, refresh } = useAuth();
   const [d, setD] = useState(null);
   const [method, setMethod] = useState("mobile_money");
   const [phone, setPhone] = useState("");
@@ -16,32 +26,49 @@ export default function Subscription() {
   const [opt, setOpt] = useState(null);
   const [network, setNetwork] = useState("");
   const [waiting, setWaiting] = useState(null);
-  const [, tick] = useState(0);
-  const load = () => api.get("/subscription").then((r) => setD(r.data)).catch((e) => setMsg({ tone: "error", text: errMsg(e) }));
-  useEffect(() => { api.get("/wallet/options").then((r) => { setOpt(r.data); setNetwork(r.data.networks[0]?.id || ""); }); load(); const id = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const [loadErr, setLoadErr] = useState("");
+  const [done, setDone] = useState(null);       // set when a payment has just switched the clinic back on (gate mode)
+  const load = () => { setLoadErr(""); return api.get("/subscription").then((r) => { setD(r.data); return r.data; }).catch((e) => setLoadErr(errMsg(e))); };
+  useEffect(() => { api.get("/wallet/options").then((r) => { setOpt(r.data); setNetwork(r.data.networks[0]?.id || ""); }).catch(() => {}); load(); }, []);
+  if (loadErr && !d) return <div className="panel pad narrow"><Notice tone="error">{loadErr}</Notice><button className="btn primary" onClick={load}>Try again</button></div>;
   if (!d) return <Spinner />;
 
-  const left = d.active_until ? Math.max(0, Math.floor((Date.parse(d.active_until) - Date.now()) / 1000)) : 0;
-  const active = d.state === "active" && left > 0;
+  const gateNoun = user?.clinic?.clinic_class === "P" ? "pharmacy" : "clinic";
+  const active = d.state === "active" && !!d.active_until && Date.parse(d.active_until) > Date.now();
+  // A payment went through. On the renewal screen the person sees a clear "switched on" page first and opens the dashboard when ready;
+  // elsewhere the account is simply refreshed.
+  const finished = async (data) => {
+    if (gate) { setDone(data || d); return; }
+    await refresh();
+    setMsg({ tone: "success", text: `Payment received. The clinic is active for another ${d.period_hours} hours.` });
+  };
   const pay = async (e) => {
     e.preventDefault(); setBusy(true); setMsg(null);
     try {
       const { data } = await api.post("/subscription/pay", { method, network, phone });
       if (data.status === "pending") { setWaiting(data.request_id); return; }
       setD(data);
-      await refresh();
-      setMsg({ tone: "success", text: `Paid ${ugx(d.price)}. The clinic is active for another ${d.period_hours} hours.` });
+      finished(data);
     } catch (x) { setMsg({ tone: "error", text: errMsg(x) }); } finally { setBusy(false); }
   };
 
+  if (done) return (
+    <div className="panel pad narrow centered" role="status">
+      <CheckCircle2 size={46} color="#16a34a" />
+      <h2 style={{ margin: "12px 0 4px" }}>The {gateNoun} is active again</h2>
+      <p className="sub">Payment received. Active until <b>{fmtStamp(done.active_until)}</b>. Staff can sign in now.</p>
+      <button className="btn primary" onClick={() => refresh()}>Open the dashboard</button>
+    </div>
+  );
   return (
     <>
       <PageHead title="Subscription" sub={`${ugx(d.price)} keeps the clinic active for ${d.period_hours} hours. New clinics get ${d.trial_hours} free hours after approval.`} />
       <div className="strip">
-        <div className="strip-item"><b>{active ? fmtLeft(left) : "Inactive"}</b><span>{active ? (d.trial ? "Free trial time left" : "Time left") : "Staff cannot sign in"}</span></div>
+        <div className="strip-item"><b>{active ? <Left until={d.active_until} /> : "Inactive"}</b><span>{active ? (d.trial ? "Free trial time left" : "Time left") : "Staff cannot sign in"}</span></div>
         <div className="strip-item"><b>{d.active_until ? fmtStamp(d.active_until) : "-"}</b><span>{active ? "Active until" : "Ended"}</span></div>
         <div className="strip-item"><b>{ugx(d.wallet_balance)}</b><span>Clinic wallet</span></div>
       </div>
+      {active && d.warning && <div style={{ marginTop: 16 }}><Notice tone="error"><b>The subscription ends soon.</b> It ends on {fmtStamp(d.active_until)}. Renew now so staff are not locked out. A renewal adds {d.period_hours} hours after the current end.</Notice></div>}
       {msg && <div style={{ marginTop: 16 }}><Notice tone={msg.tone}>{msg.text}</Notice></div>}
       <div className="panel pad narrow" style={{ marginTop: 18 }}>
         <h3 style={{ marginBottom: 12 }}>{active ? "Add another day" : `Renew for ${ugx(d.price)}`}</h3>
@@ -71,9 +98,9 @@ export default function Subscription() {
         )}
       </div>
       {waiting && (
-        <Modal title="Waiting for payment" onClose={() => setWaiting(null)}>
+        <Modal title="Waiting for payment" sub="Approve the request on your phone. This window closes by itself." onClose={() => { setWaiting(null); load(); }}>
           <PaymentWaiting requestId={waiting}
-            onSuccess={async () => { setWaiting(null); await refresh(); load(); setMsg({ tone: "success", text: `Payment received. The clinic is active for another ${d.period_hours} hours.` }); }}
+            onSuccess={async () => { setWaiting(null); const fresh = await load(); finished(fresh); }}
             onFail={(r) => { setWaiting(null); setMsg({ tone: "error", text: r }); }} />
         </Modal>
       )}
